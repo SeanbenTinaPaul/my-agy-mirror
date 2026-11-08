@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Antigravity (AGY) Harness Mirror Setup & Cross-Rig Synchronizer
 .DESCRIPTION
@@ -11,12 +11,17 @@
 .PARAMETER Drive
     Target secondary drive letter (e.g., "D:" for Desktop Workstation, "E:" for Lenovo Laptop).
     Auto-detects if omitted.
+.PARAMETER Export
+    Export live config from ~/.gemini/config and Harness2 memory into this mirror repository.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $false)]
     [ValidatePattern("^[A-Za-z]:?$")]
-    [string]$Drive = ""
+    [string]$Drive = "",
+
+    [Parameter(Mandatory = $false)]
+    [switch]$Export
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,6 +50,82 @@ $DriveLetter = $Drive.Substring(0, 1)
 $UserHome = $HOME
 $UserHomeEscaped = $UserHome.Replace("\", "\\")
 $GeminiConfig = Join-Path $UserHome ".gemini\config"
+
+# Handle -Export mode (Live AGY config -> Mirror Repository)
+if ($Export) {
+    Write-Host "==================================================================" -ForegroundColor Magenta
+    Write-Host "  Antigravity (AGY) Harness Mirror — Export Live Config to Mirror" -ForegroundColor Magenta
+    Write-Host "==================================================================" -ForegroundColor Magenta
+    Write-Host "[*] Source Config   : $GeminiConfig"
+    Write-Host "[*] Target Mirror   : $RepoRoot"
+    Write-Host "[*] Secondary Drive : $Drive\"
+    Write-Host ""
+
+    foreach ($Sub in @("skills", "rules", "plugins")) {
+        $SrcDir = Join-Path $GeminiConfig $Sub
+        $DstDir = Join-Path $RepoRoot $Sub
+        if (Test-Path $SrcDir) {
+            New-Item -ItemType Directory -Path $DstDir -Force | Out-Null
+            Copy-Item -Path "$SrcDir\*" -Destination $DstDir -Recurse -Force
+            Write-Host "  [+] Exported: $DstDir" -ForegroundColor Green
+        }
+    }
+
+    foreach ($CfgFile in @("hooks.json", "mcp_config.json")) {
+        $SrcFile = Join-Path $GeminiConfig $CfgFile
+        $DstFile = Join-Path $RepoRoot "config\$CfgFile"
+        if (Test-Path $SrcFile) {
+            Copy-Item -Path $SrcFile -Destination $DstFile -Force
+            Write-Host "  [+] Exported: $DstFile" -ForegroundColor Green
+        }
+    }
+
+    $MemIndex = "$Drive\harness2\library\index.json"
+    $MemMd = "$Drive\harness2\library\INDEX.md"
+    if (Test-Path $MemIndex) {
+        Copy-Item -Path $MemIndex -Destination (Join-Path $RepoRoot "external\harness2\library\index.json") -Force
+        Write-Host "  [+] Exported Harness2 index.json" -ForegroundColor Green
+    }
+    if (Test-Path $MemMd) {
+        Copy-Item -Path $MemMd -Destination (Join-Path $RepoRoot "external\harness2\library\INDEX.md") -Force
+        Write-Host "  [+] Exported Harness2 INDEX.md" -ForegroundColor Green
+    }
+
+    if ($DriveLetter -ne "E" -or $UserHome -ne "C:\Users\USER") {
+        Write-Host "[*] Normalizing paths to canonical E:\ and C:\Users\USER ..." -ForegroundColor Yellow
+        $TextExts = @(".md", ".json", ".py", ".bat", ".cmd", ".ps1", ".txt", ".yaml", ".yml", ".toml")
+        $Files = Get-ChildItem -Path @((Join-Path $RepoRoot "skills"), (Join-Path $RepoRoot "rules"), (Join-Path $RepoRoot "plugins"), (Join-Path $RepoRoot "config")) -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $TextExts -contains $_.Extension.ToLower() }
+        foreach ($File in $Files) {
+            try {
+                $Raw = [System.IO.File]::ReadAllText($File.FullName, [System.Text.Encoding]::UTF8)
+                $Updated = $Raw
+                if ($UserHome -ne "C:\Users\USER") {
+                    $Updated = $Updated.Replace($UserHomeEscaped, "C:\\Users\\USER")
+                    $Updated = $Updated.Replace($UserHome, "C:\Users\USER")
+                }
+                if ($DriveLetter -ne "E") {
+                    $Updated = $Updated.Replace("${DriveLetter}:\\", "E:\\")
+                    $Updated = $Updated.Replace("${DriveLetter}:\", "E:\")
+                    $Updated = $Updated.Replace("${DriveLetter}:/", "E:/")
+                }
+                if ($Updated -ne $Raw) {
+                    $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+                    [System.IO.File]::WriteAllText($File.FullName, $Updated, $Utf8NoBom)
+                }
+            } catch {}
+        }
+    }
+
+    Write-Host ""
+    Write-Host "==================================================================" -ForegroundColor Magenta
+    Write-Host "  Export Complete! Review and push changes to GitHub:" -ForegroundColor Green
+    Write-Host "    git -C `"$RepoRoot`" status -s" -ForegroundColor Cyan
+    Write-Host "    git -C `"$RepoRoot`" commit -am `"Update harness`"" -ForegroundColor Cyan
+    Write-Host "    git -C `"$RepoRoot`" push origin main" -ForegroundColor Cyan
+    Write-Host "==================================================================" -ForegroundColor Magenta
+    exit 0
+}
 
 Write-Host "==================================================================" -ForegroundColor Cyan
 Write-Host "  Antigravity (AGY) Harness Mirror — Rig Synchronizer" -ForegroundColor Cyan
@@ -199,8 +280,10 @@ $EnvVars = @{
     "HF_HOME"                  = "$Drive\Download_hub\hf_cache"
     "OLLAMA_MODELS"            = "$Drive\Download_hub\ollama_models"
     "PLAYWRIGHT_BROWSERS_PATH" = "$Drive\tools\ms-playwright"
-    "ANONYMIZED_TELEMETRY"     = "false"
-    "BROWSER_USE_TELEMETRY"    = "false"
+    "ANONYMIZED_TELEMETRY"             = "false"
+    "BROWSER_USE_TELEMETRY"            = "false"
+    "OPENRESEARCH_CLI_DISABLE_UPDATE"  = "1"
+    "OPENRESEARCH_TELEMETRY"           = "false"
 }
 
 foreach ($Key in $EnvVars.Keys) {

@@ -119,6 +119,30 @@
       "confidence": "high",
       "hits": 1,
       "updated_at": "2026-10-23T15:36:46Z"
+    },
+    {
+      "id": "inv-cross-rig-sync",
+      "dim": "INV",
+      "domain": "cross-rig-sync",
+      "cues": [
+        "desktop",
+        "harness",
+        "laptop",
+        "lenovo",
+        "mirror",
+        "my-agy-skills",
+        "rig",
+        "skill",
+        "sync",
+        "tool setup",
+        "workstation"
+      ],
+      "lesson": "2 rigs sync via E:\\my-agy-skills (Lenovo E: / Workstation D:). Whenever creating or updating harness tools, skills, rules, or plugins, commit to mirror and run sync-agy-harness.ps1.",
+      "evidence": "Lenovo laptop (harness authoring on E:) and desktop workstation (compute powerhouse on D:) share my-agy-skills; changes must be synced across both.",
+      "script": null,
+      "confidence": "high",
+      "hits": 1,
+      "updated_at": "2026-11-08T22:00:00Z"
     }
   ]
 }

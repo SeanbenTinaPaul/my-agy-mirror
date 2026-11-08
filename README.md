@@ -1,6 +1,6 @@
 # Antigravity (AGY) Harness Mirror (`my-agy-mirror`)
 
-Complete cross-rig synchronization mirror for **Google Antigravity (AGY)** — bundling all **21 custom skills**, **3 global rules**, **2 plugins**, **lifecycle hooks (`hooks.json`)**, **MCP server definitions (`mcp_config.json`)**, and **secondary-drive runtime engines (`harness2`, `sysinternals`, `Zero-Breach-Toolkit`, `drive_C_cache_store`)**.
+Complete cross-rig synchronization mirror for **Google Antigravity (AGY)** — bundling all **22 custom skills**, **4 global rules**, **2 plugins**, **lifecycle hooks (`hooks.json`)**, **MCP server definitions (`mcp_config.json`)**, and **secondary-drive runtime engines (`harness2`, `sysinternals`, `Zero-Breach-Toolkit`, `drive_C_cache_store`)**.
 
 ---
 
@@ -106,6 +106,7 @@ guard D:\my-agy-mirror
 | **ollama-gguf-import** | `<Drive>:\Download_hub\ollama_models` | Procedures and automation for importing GGUF models into Ollama on Windows. |
 | **ollama-multimodal-import** | `<Drive>:\Download_hub\ollama_models` | Workflow for importing multimodal vision-language models with `mmproj` adapters into Ollama. |
 | **ollama-windows-management** | `<Drive>:\Download_hub\ollama_models` | Safely migrate Ollama model storage to secondary drives (`E:` / `D:`) and manage startup behavior. |
+| **openresearch-cli** | `<Drive>:\tools\openresearch\bin\orx.exe`, `<Drive>:\tools\sysinternals\orx.cmd` | Academic literature search (alphaXiv, bioRxiv, PubMed, OpenAlex) and local-first research experiment tracking. |
 | **papermorph** | `<Drive>:\tools\ms-playwright`, `ffmpeg`, `uv` | Make or edit animated, narrated, interactive web books, picture books, documentaries, and vertical shorts. |
 | **ponytail-audit** | Self-contained | Whole-codebase quality audit for bugs, load bottlenecks, dead code, and security risks. |
 | **ponytail-debt** | Self-contained | Technical debt ledger tracking deferred tasks and `ponytail:` shortcut comments. |
@@ -121,6 +122,7 @@ guard D:\my-agy-mirror
 | Rule | Trigger | Description |
 | :--- | :--- | :--- |
 | **[`disk-storage-allocation.md`](rules/disk-storage-allocation.md)** | `always_on` | Enforces `C:` drive protection; directs tools, venvs, caches, and AI models to `E:` (Lenovo) or `D:` (Desktop Workstation). |
+| **[`cross-rig-sync.md`](rules/cross-rig-sync.md)** | `always_on` | Dual-rig sync policy between Lenovo Laptop (`E:`) and Desktop Workstation (`D:`); auto-triggers mirror sync on harness changes. |
 | **[`karpathy-guidelines.md`](rules/karpathy-guidelines.md)** | `always_on` | Disciplined software engineering guidelines biasing toward simplicity, surgical changes, and rigorous verification. |
 | **[`up-to-date-research.md`](rules/up-to-date-research.md)** | `always_on` | Enforces Zero-Parametric-Trust Mode and live MCP verification (`free-search`, `exa`, `parallel-search`, `context7`). |
 
