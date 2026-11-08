@@ -1,4 +1,4 @@
-# Antigravity (AGY) Harness Mirror (`my-agy-skills`)
+# Antigravity (AGY) Harness Mirror (`my-agy-mirror`)
 
 Complete cross-rig synchronization mirror for **Google Antigravity (AGY)** — bundling all **21 custom skills**, **3 global rules**, **2 plugins**, **lifecycle hooks (`hooks.json`)**, **MCP server definitions (`mcp_config.json`)**, and **secondary-drive runtime engines (`harness2`, `sysinternals`, `Zero-Breach-Toolkit`, `drive_C_cache_store`)**.
 
@@ -28,8 +28,8 @@ To protect limited `C:` system SSD capacity on both machines, all heavy tools, v
 ### Step 1: Clone the Mirror to `D:\`
 Open PowerShell on the Desktop Workstation and clone onto `D:\`:
 ```powershell
-git clone https://github.com/SeanbenTinaPaul/my-agy-skills.git D:\my-agy-skills
-cd D:\my-agy-skills
+git clone https://github.com/SeanbenTinaPaul/my-agy-mirror.git D:\my-agy-mirror
+cd D:\my-agy-mirror
 ```
 
 ### Step 2: Run the 1-Click Rig Synchronizer (`-Drive D:`)
@@ -76,7 +76,7 @@ python D:\harness2\agy_memory.py recall "drive space"
 
 # Verify Security Scanners in PATH
 skillspector --all
-guard D:\my-agy-skills
+guard D:\my-agy-mirror
 ```
 
 ---
