@@ -1,0 +1,24 @@
+{
+  "harness2-memory": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python E:\\harness2\\agy_memory.py hook-pre",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python E:\\harness2\\agy_memory.py hook-post",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

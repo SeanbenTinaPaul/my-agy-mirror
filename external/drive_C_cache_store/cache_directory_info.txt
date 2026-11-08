@@ -1,0 +1,31 @@
+================================================================================
+DRIVE C -> DRIVE E CACHE REDIRECTION REGISTRY
+Directory: E:\drive_C_cache_store
+================================================================================
+
+TOOL           DEFAULT (C:)                         REDIRECTED (E:)          METHOD
+--------------------------------------------------------------------------------
+npm            %LOCALAPPDATA%\npm-cache             E:\npm-cache             NPM_CONFIG_CACHE / npm config set cache
+pip            %LOCALAPPDATA%\pip\cache             E:\pip-cache             PIP_CACHE_DIR / pip.ini [global] cache-dir
+uv             %LOCALAPPDATA%\uv\cache              E:\uv\cache              UV_CACHE_DIR
+Hugging Face   %USERPROFILE%\.cache\huggingface     E:\Download_hub\hf_cache HF_HOME
+Gradle         %USERPROFILE%\.gradle                E:\Mobile_dev\.gradle    GRADLE_USER_HOME
+Go Workspace   %USERPROFILE%\go                     E:\GoWorkspace           GOPATH
+Ollama Models  %USERPROFILE%\.ollama\models         E:\Download_hub\ollama   OLLAMA_MODELS
+Kensaku Data   %APPDATA%\com.gochi.kensaku          E:\tools\kensaku\data    portable marker + KENSAKU_DATA_DIR
+Kensaku WV2    %LOCALAPPDATA%\com.gochi.kensaku     E:\tools\kensaku\webview2-data WEBVIEW2_USER_DATA_FOLDER
+Playwright     %LOCALAPPDATA%\ms-playwright         E:\tools\ms-playwright   Directory Junction + PLAYWRIGHT_BROWSERS_PATH
+--------------------------------------------------------------------------------
+
+TROUBLESHOOTING IF DRIVE E: IS DISCONNECTED OR MISSING:
+1. Verify Drive Letter:
+   Open Disk Management (diskmgmt.msc) and ensure the secondary drive is assigned 'E:'.
+2. Emergency Reset to C: (temporary session):
+   npm config delete cache --global
+   $env:NPM_CONFIG_CACHE = "$env:LOCALAPPDATA\npm-cache"
+   $env:PIP_CACHE_DIR = "$env:LOCALAPPDATA\pip\cache"
+3. Re-link to E: once drive is back:
+   npm config set cache "E:\npm-cache" --global
+   [System.Environment]::SetEnvironmentVariable("NPM_CONFIG_CACHE", "E:\npm-cache", "User")
+   [System.Environment]::SetEnvironmentVariable("PIP_CACHE_DIR", "E:\pip-cache", "User")
+================================================================================

@@ -1,0 +1,244 @@
+<#
+.SYNOPSIS
+    Antigravity (AGY) Harness Mirror Setup & Cross-Rig Synchronizer
+.DESCRIPTION
+    Synchronizes the complete Antigravity Harness between:
+      - Rig 1 (Lenovo Laptop): Secondary storage on Drive E:
+      - Rig 2 (Desktop Workstation): Secondary storage on Drive D:
+    Deploys skills, rules, plugins, hooks.json, mcp_config.json, external tools
+    (harness2, sysinternals, Zero-Breach-Toolkit, drive_C_cache_store), and
+    automatically rewrites drive-letter & user-profile paths for the target rig.
+.PARAMETER Drive
+    Target secondary drive letter (e.g., "D:" for Desktop Workstation, "E:" for Lenovo Laptop).
+    Auto-detects if omitted.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $false)]
+    [ValidatePattern("^[A-Za-z]:?$")]
+    [string]$Drive = ""
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = $PSScriptRoot
+
+# 1. Resolve Target Secondary Drive (E: on Lenovo, D: on Desktop Workstation)
+if ([string]::IsNullOrWhiteSpace($Drive)) {
+    $RepoDrive = (Split-Path -Qualifier $RepoRoot).ToUpper()
+    if ($RepoDrive -in @("D:", "E:")) {
+        $Drive = $RepoDrive
+    } elseif (Test-Path "D:\") {
+        $Drive = "D:"
+    } elseif (Test-Path "E:\") {
+        $Drive = "E:"
+    } else {
+        Write-Error "Could not auto-detect secondary drive (D: or E:). Pass -Drive 'D:' or -Drive 'E:'."
+        exit 1
+    }
+}
+if (-not $Drive.EndsWith(":")) {
+    $Drive = "${Drive}:"
+}
+$Drive = $Drive.ToUpper()
+$DriveLetter = $Drive.Substring(0, 1)
+
+$UserHome = $HOME
+$UserHomeEscaped = $UserHome.Replace("\", "\\")
+$GeminiConfig = Join-Path $UserHome ".gemini\config"
+
+Write-Host "==================================================================" -ForegroundColor Cyan
+Write-Host "  Antigravity (AGY) Harness Mirror — Rig Synchronizer" -ForegroundColor Cyan
+Write-Host "==================================================================" -ForegroundColor Cyan
+Write-Host "[*] Source Repo      : $RepoRoot"
+Write-Host "[*] Target Drive     : $Drive\"
+Write-Host "[*] User Profile     : $UserHome"
+Write-Host "[*] AGY Global Config: $GeminiConfig"
+Write-Host ""
+
+# Helper: Rewrite hardcoded E:\ and C:\Users\USER paths in text/config files
+function Rewrite-RigPaths {
+    param([string]$RootPath)
+    $TextExts = @(".md", ".json", ".py", ".bat", ".cmd", ".ps1", ".txt", ".yaml", ".yml", ".toml")
+    $Files = Get-ChildItem -Path $RootPath -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $TextExts -contains $_.Extension.ToLower() }
+
+    foreach ($File in $Files) {
+        try {
+            $Raw = [System.IO.File]::ReadAllText($File.FullName, [System.Text.Encoding]::UTF8)
+            $Updated = $Raw
+
+            # Replace user home variations if username differs from USER
+            if ($UserHome -ne "C:\Users\USER") {
+                $Updated = $Updated.Replace("C:\\Users\\USER", $UserHomeEscaped)
+                $Updated = $Updated.Replace("C:\Users\USER", $UserHome)
+                $Updated = $Updated.Replace("C:/Users/USER", ($UserHome -replace "\\", "/"))
+            }
+
+            # Replace secondary drive letter if target is not E:
+            if ($DriveLetter -ne "E") {
+                $Updated = $Updated.Replace("E:\\", "${DriveLetter}:\\")
+                $Updated = $Updated.Replace("E:\", "${DriveLetter}:\")
+                $Updated = $Updated.Replace("E:/", "${DriveLetter}:/")
+                $Updated = $Updated.Replace("file:///E:/", "file:///${DriveLetter}:/")
+            }
+
+            if ($Updated -ne $Raw) {
+                $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+                [System.IO.File]::WriteAllText($File.FullName, $Updated, $Utf8NoBom)
+            }
+        } catch {
+            Write-Warning "Skipped path rewrite on $($File.FullName): $_"
+        }
+    }
+}
+
+# 2. Deploy External Secondary-Drive Tools (<Drive>:\harness2, <Drive>:\tools\..., <Drive>:\drive_C_cache_store)
+Write-Host "[1/6] Deploying External Harness Components to $Drive\ ..." -ForegroundColor Yellow
+
+$ExternalMappings = @(
+    @{ Src = Join-Path $RepoRoot "external\harness2";                  Dst = "$Drive\harness2" },
+    @{ Src = Join-Path $RepoRoot "external\tools\sysinternals";        Dst = "$Drive\tools\sysinternals" },
+    @{ Src = Join-Path $RepoRoot "external\tools\Zero-Breach-Toolkit"; Dst = "$Drive\tools\Zero-Breach-Toolkit" },
+    @{ Src = Join-Path $RepoRoot "external\drive_C_cache_store";       Dst = "$Drive\drive_C_cache_store" },
+    @{ Src = Join-Path $RepoRoot "plugins\elephant-goldfish-model";    Dst = "$Drive\tools\plugins\elephant-goldfish-model" }
+)
+
+foreach ($Map in $ExternalMappings) {
+    if (Test-Path $Map.Src) {
+        if (-not (Test-Path $Map.Dst)) {
+            New-Item -ItemType Directory -Path $Map.Dst -Force | Out-Null
+        }
+        Copy-Item -Path "$($Map.Src)\*" -Destination $Map.Dst -Recurse -Force
+        Rewrite-RigPaths -RootPath $Map.Dst
+        Write-Host "  [+] Synced: $($Map.Dst)" -ForegroundColor Green
+    }
+}
+
+# 3. Deploy Global Skills, Rules, Plugins, Hooks, and MCP Config (~/.gemini/config)
+Write-Host "[2/6] Deploying Skills, Rules, Plugins & Configs to $GeminiConfig ..." -ForegroundColor Yellow
+
+$ConfigDirs = @("skills", "rules", "plugins")
+foreach ($Sub in $ConfigDirs) {
+    $SrcDir = Join-Path $RepoRoot $Sub
+    $DstDir = Join-Path $GeminiConfig $Sub
+    if (Test-Path $SrcDir) {
+        New-Item -ItemType Directory -Path $DstDir -Force | Out-Null
+        # Remove broken junctions in destination before copying
+        Get-ChildItem -Path $DstDir -Force -ErrorAction SilentlyContinue | Where-Object { $_.LinkType } | ForEach-Object {
+            if (-not (Test-Path $_.FullName)) {
+                cmd.exe /c "rmdir `"$($_.FullName)`"" 2>$null
+            }
+        }
+        Copy-Item -Path "$SrcDir\*" -Destination $DstDir -Recurse -Force
+        Rewrite-RigPaths -RootPath $DstDir
+        Write-Host "  [+] Synced: $DstDir" -ForegroundColor Green
+    }
+}
+
+foreach ($CfgFile in @("hooks.json", "mcp_config.json")) {
+    $SrcFile = Join-Path $RepoRoot "config\$CfgFile"
+    $DstFile = Join-Path $GeminiConfig $CfgFile
+    if (Test-Path $SrcFile) {
+        Copy-Item -Path $SrcFile -Destination $DstFile -Force
+        Rewrite-RigPaths -RootPath $DstFile
+        Write-Host "  [+] Synced: $DstFile" -ForegroundColor Green
+    }
+}
+
+# 4. Create Cache Directories & Configure Environment Variables (Preserve C: Drive)
+Write-Host "[3/6] Creating Secondary Drive Cache Directories & Environment Variables ..." -ForegroundColor Yellow
+
+$CacheDirs = @(
+    "$Drive\npm-cache",
+    "$Drive\pip-cache",
+    "$Drive\uv\cache",
+    "$Drive\uv\tools",
+    "$Drive\uv\python",
+    "$Drive\uv\bin",
+    "$Drive\Download_hub\hf_cache",
+    "$Drive\Download_hub\ollama_models",
+    "$Drive\tools\ms-playwright"
+)
+foreach ($Dir in $CacheDirs) {
+    if (-not (Test-Path $Dir)) {
+        New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+    }
+}
+
+$EnvVars = @{
+    "NPM_CONFIG_CACHE"         = "$Drive\npm-cache"
+    "PIP_CACHE_DIR"            = "$Drive\pip-cache"
+    "UV_CACHE_DIR"             = "$Drive\uv\cache"
+    "UV_TOOL_DIR"              = "$Drive\uv\tools"
+    "UV_PYTHON_INSTALL_DIR"    = "$Drive\uv\python"
+    "UV_TOOL_BIN_DIR"          = "$Drive\uv\bin"
+    "HF_HOME"                  = "$Drive\Download_hub\hf_cache"
+    "OLLAMA_MODELS"            = "$Drive\Download_hub\ollama_models"
+    "PLAYWRIGHT_BROWSERS_PATH" = "$Drive\tools\ms-playwright"
+    "ANONYMIZED_TELEMETRY"     = "false"
+    "BROWSER_USE_TELEMETRY"    = "false"
+}
+
+foreach ($Key in $EnvVars.Keys) {
+    $Val = $EnvVars[$Key]
+    [System.Environment]::SetEnvironmentVariable($Key, $Val, "User")
+    Set-Item -Path "Env:\$Key" -Value $Val
+}
+Write-Host "  [+] User environment variables configured for $Drive\" -ForegroundColor Green
+
+# Configure pip.ini
+$PipIniDir = Join-Path $env:APPDATA "pip"
+New-Item -ItemType Directory -Path $PipIniDir -Force | Out-Null
+$PipIniPath = Join-Path $PipIniDir "pip.ini"
+Set-Content -Path $PipIniPath -Value "[global]`ncache-dir = $Drive\pip-cache" -Encoding UTF8
+Write-Host "  [+] Configured $PipIniPath" -ForegroundColor Green
+
+# 5. Ensure <Drive>:\tools\sysinternals and <Drive>:\uv\bin are in User PATH
+Write-Host "[4/6] Updating User PATH for CLI Shims (`agent-chrome`, `guard`, `skillspector`, `uvx`) ..." -ForegroundColor Yellow
+
+$UserPath = [System.Environment]::GetEnvironmentVariable("Path", "User")
+if (-not $UserPath) { $UserPath = "" }
+$PathEntries = $UserPath -split ";" | Where-Object { $_ -ne "" }
+
+$RequiredPaths = @("$Drive\tools\sysinternals", "$Drive\uv\bin")
+$PathChanged = $false
+foreach ($Req in $RequiredPaths) {
+    if ($PathEntries -notcontains $Req) {
+        $PathEntries += $Req
+        $PathChanged = $true
+        Write-Host "  [+] Added to User PATH: $Req" -ForegroundColor Green
+    }
+}
+if ($PathChanged) {
+    $NewUserPath = ($PathEntries -join ";")
+    [System.Environment]::SetEnvironmentVariable("Path", $NewUserPath, "User")
+    $env:Path = "$env:Path;$($RequiredPaths -join ';')"
+}
+
+# 6. Verify / Bootstrap UV & External Virtual Environments Hints
+Write-Host "[5/6] Checking UV & Runtime Tooling at $Drive\ ..." -ForegroundColor Yellow
+$UvxPath = "$Drive\uv\bin\uvx.exe"
+if (-not (Test-Path $UvxPath)) {
+    $GlobalUv = Get-Command uvx -ErrorAction SilentlyContinue
+    if ($GlobalUv) {
+        Copy-Item -Path $GlobalUv.Source -Destination "$Drive\uv\bin\uvx.exe" -Force -ErrorAction SilentlyContinue
+        $GlobalUvBin = Join-Path (Split-Path $GlobalUv.Source -Parent) "uv.exe"
+        if (Test-Path $GlobalUvBin) {
+            Copy-Item -Path $GlobalUvBin -Destination "$Drive\uv\bin\uv.exe" -Force -ErrorAction SilentlyContinue
+        }
+        Write-Host "  [+] Mirrored uv.exe / uvx.exe into $Drive\uv\bin\" -ForegroundColor Green
+    } else {
+        Write-Host "  [i] Note: $UvxPath not found yet. Install uv via: powershell -ExecutionPolicy ByPass -c `"irm https://astral.sh/uv/install.ps1 | iex`"" -ForegroundColor DarkYellow
+    }
+}
+
+Write-Host "[6/6] Running Harness² Self-Check ..." -ForegroundColor Yellow
+$AgyMem = "$Drive\harness2\agy_memory.py"
+if (Test-Path $AgyMem) {
+    python $AgyMem ctx-stats
+}
+
+Write-Host ""
+Write-Host "==================================================================" -ForegroundColor Cyan
+Write-Host "  AGY Harness Mirror Sync Complete! ($Drive\ Ready)" -ForegroundColor Green
+Write-Host "==================================================================" -ForegroundColor Cyan

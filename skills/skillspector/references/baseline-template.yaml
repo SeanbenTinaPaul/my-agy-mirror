@@ -1,0 +1,14 @@
+# SkillSpector Baseline Configuration Template
+# Place as .skillspector-baseline.yaml in your skill folder to suppress accepted findings.
+
+version: 1
+suppressions:
+  # Example: Suppress specific rule ID on a documentation file
+  - id: "SQP-1"
+    path: "references/*.md"
+    reason: "Educational examples of prompt attacks"
+
+  # Example: Suppress heuristic finding for a legitimate test script
+  - id: "SEC-CODE-EXEC"
+    path: "tests/test_dynamic.py"
+    reason: "Unit test verifying sandboxed evaluation logic"

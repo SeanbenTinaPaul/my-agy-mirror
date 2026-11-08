@@ -11,12 +11,19 @@ __pycache__/
 .venv/
 venv/
 ENV/
+*.egg-info/
 
-# Temporary / Log files
+# Temporary / Log / Runtime State files
 *.log
 *.tmp
 *.bak
 .cache/
+*.db
+*.db-wal
+*.db-shm
+friction.jsonl
+seen_sessions.json
+runs/
 
 # Node
 node_modules/

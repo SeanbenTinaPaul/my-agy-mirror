@@ -1,0 +1,10 @@
+# Harness² Persistent Experience Library (`E:\harness2\library`)
+
+| ID | Dim | Domain | Confidence | Hits | Cues | Lesson |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `inv-win-drive-e` | INV | windows-env | high | 2 | disk, space, storage, clone, install | C: space is limited; place non-OS-bound repos, caches, datasets, and large outputs on E:\ (run only the E:\ write step with BypassSandbox: true). |
+| `inv-win-pwsh-lag` | INV | windows-env | high | 2 | powershell, get-childitem, cmdlet, slow, unittest | PowerShell InitializeDefaultDrives adds ~4s startup lag to cmdlets; prefer read_file/edit_file or invoke python -c directly. |
+| `inv-agy-hooks-schema` | INV | antigravity | high | 1 | hooks.json, preinvocation, posttooluse, pretooluse, sessionstart | Antigravity .agents/hooks.json uses top-level named hook groups; SessionStart/PreInvocation/PostInvocation/Stop take flat handler arrays, while PreToolUse/PostToolUse wrap handlers in {matcher, hooks}. |
+| `dom-dld-moodle-d61fb19a` | DOM | dld-moodle | high | 1 | course, dld, e-learning.dld.go.th, moodle, quiz | DLD Moodle submit: next btn -> summary submit 'ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ' -> confirm '#id_yuiconfirmyes' -> Finish review. Video clips must be completed sequentially EP-by-EP. |
+| `inv-windows-chrome-cdp-61eaa8e3` | INV | windows-chrome-cdp | high | 1 | allow remote debugging, browser-harness, cdp, chrome, remote debugging | Chrome 'Allow remote debugging?' dialog on Windows requires switching thread desktop to 'default' (WinSta0) and auto-clicking pushbutton 'Allow' via MSAA/Win32. |
+| `inv-browser-harness-init-197f06c1` | INV | browser-harness-init | high | 1 | browser automation, browser-harness, chrome://inspect, launch_agent_chrome, remote-debugging | Init Chrome: launch agent via cmd.exe /c "C:\Users\USER\.gemini\config\skills\browser-harness\scripts\launch_agent_chrome.bat" (port 9333), or for existing browser check chrome://inspect/#remote-debugging for "Server running at: <port>". |

@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "inv-win-drive-e",
+      "dim": "INV",
+      "domain": "windows-env",
+      "cues": [
+        "disk",
+        "space",
+        "storage",
+        "clone",
+        "install",
+        "download",
+        "cache",
+        "dataset",
+        "output",
+        "directory",
+        "drive"
+      ],
+      "lesson": "C: space is limited; place non-OS-bound repos, caches, datasets, and large outputs on E:\\ (run only the E:\\ write step with BypassSandbox: true).",
+      "evidence": "User directive: C: space is limited; sandbox blocks E:\\ writes unless isolated to a single BypassSandbox step.",
+      "script": null,
+      "confidence": "high",
+      "hits": 2,
+      "updated_at": "2026-10-23T10:00:00Z"
+    },
+    {
+      "id": "inv-win-pwsh-lag",
+      "dim": "INV",
+      "domain": "windows-env",
+      "cues": [
+        "powershell",
+        "get-childitem",
+        "cmdlet",
+        "slow",
+        "unittest",
+        "pytest",
+        "test"
+      ],
+      "lesson": "PowerShell InitializeDefaultDrives adds ~4s startup lag to cmdlets; prefer read_file/edit_file or invoke python -c directly.",
+      "evidence": "Observed 4-5s delay and InitializeDefaultDrives warning on PowerShell file cmdlets.",
+      "script": null,
+      "confidence": "high",
+      "hits": 2,
+      "updated_at": "2026-10-23T10:00:00Z"
+    },
+    {
+      "id": "inv-agy-hooks-schema",
+      "dim": "INV",
+      "domain": "antigravity",
+      "cues": [
+        "hooks.json",
+        "preinvocation",
+        "posttooluse",
+        "pretooluse",
+        "sessionstart",
+        "hook"
+      ],
+      "lesson": "Antigravity .agents/hooks.json uses top-level named hook groups; SessionStart/PreInvocation/PostInvocation/Stop take flat handler arrays, while PreToolUse/PostToolUse wrap handlers in {matcher, hooks}.",
+      "evidence": "Verified against agy-customizations/docs/hooks.md.",
+      "script": null,
+      "confidence": "high",
+      "hits": 1,
+      "updated_at": "2026-10-23T10:00:00Z"
+    },
+    {
+      "id": "dom-dld-moodle-d61fb19a",
+      "dim": "DOM",
+      "domain": "dld-moodle",
+      "cues": [
+        "course",
+        "dld",
+        "e-learning.dld.go.th",
+        "moodle",
+        "quiz"
+      ],
+      "lesson": "DLD Moodle submit: next btn -> summary submit 'ส่งคำตอบแล้วสิ้นสุดการทำแบบทดสอบ' -> confirm '#id_yuiconfirmyes' -> Finish review. Video clips must be completed sequentially EP-by-EP.",
+      "evidence": "Submitting without '#id_yuiconfirmyes' leaves attempt in progress; skipping EPs is blocked by Moodle activity gating.",
+      "script": null,
+      "confidence": "high",
+      "hits": 1,
+      "updated_at": "2026-10-23T15:33:57Z"
+    },
+    {
+      "id": "inv-windows-chrome-cdp-61eaa8e3",
+      "dim": "INV",
+      "domain": "windows-chrome-cdp",
+      "cues": [
+        "allow remote debugging",
+        "browser-harness",
+        "cdp",
+        "chrome",
+        "remote debugging",
+        "win-approve"
+      ],
+      "lesson": "Chrome 'Allow remote debugging?' dialog on Windows requires switching thread desktop to 'default' (WinSta0) and auto-clicking pushbutton 'Allow' via MSAA/Win32.",
+      "evidence": "UIA FindAll fails from sandbox desktop (exebox-...); switching thread desktop via user32.SetThreadDesktop and clicking pushbutton (Role=43, 'Allow') auto-approves in <2.8s.",
+      "script": null,
+      "confidence": "high",
+      "hits": 1,
+      "updated_at": "2026-10-23T15:33:57Z"
+    },
+    {
+      "id": "inv-browser-harness-init-197f06c1",
+      "dim": "INV",
+      "domain": "browser-harness-init",
+      "cues": [
+        "browser automation",
+        "browser-harness",
+        "chrome://inspect",
+        "launch_agent_chrome",
+        "remote-debugging",
+        "server running at"
+      ],
+      "lesson": "Init Chrome: launch agent via cmd.exe /c \"C:\\Users\\USER\\.gemini\\config\\skills\\browser-harness\\scripts\\launch_agent_chrome.bat\" (port 9333), or for existing browser check chrome://inspect/#remote-debugging for \"Server running at: <port>\".",
+      "evidence": "Lenovo Vantage occupies 9222; isolated Agent Chrome runs on 9333; existing Chrome profile runs via chrome://inspect/#remote-debugging with dynamic port.",
+      "script": null,
+      "confidence": "high",
+      "hits": 1,
+      "updated_at": "2026-10-23T15:36:46Z"
+    }
+  ]
+}
