@@ -99,8 +99,14 @@ $ExternalMappings = @(
     @{ Src = Join-Path $RepoRoot "external\harness2";                  Dst = "$Drive\harness2" },
     @{ Src = Join-Path $RepoRoot "external\tools\sysinternals";        Dst = "$Drive\tools\sysinternals" },
     @{ Src = Join-Path $RepoRoot "external\tools\Zero-Breach-Toolkit"; Dst = "$Drive\tools\Zero-Breach-Toolkit" },
+    @{ Src = Join-Path $RepoRoot "external\tools\sherlock";            Dst = "$Drive\tools\sherlock" },
+    @{ Src = Join-Path $RepoRoot "external\tools\kensaku";             Dst = "$Drive\tools\kensaku" },
     @{ Src = Join-Path $RepoRoot "external\drive_C_cache_store";       Dst = "$Drive\drive_C_cache_store" },
-    @{ Src = Join-Path $RepoRoot "plugins\elephant-goldfish-model";    Dst = "$Drive\tools\plugins\elephant-goldfish-model" }
+    @{ Src = Join-Path $RepoRoot "external\antigravity-controller";    Dst = "$Drive\antigravity-controller" },
+    @{ Src = Join-Path $RepoRoot "external\DesktopAutomation";         Dst = "$Drive\DesktopAutomation" },
+    @{ Src = Join-Path $RepoRoot "external\ExcelAutomation";           Dst = "$Drive\ExcelAutomation" },
+    @{ Src = Join-Path $RepoRoot "on-demand\elephant-goldfish-model";  Dst = "$Drive\tools\plugins\elephant-goldfish-model" },
+    @{ Src = Join-Path $RepoRoot "on-demand\science";                  Dst = "$Drive\skillsmd_backup\science" }
 )
 
 foreach ($Map in $ExternalMappings) {
@@ -113,6 +119,20 @@ foreach ($Map in $ExternalMappings) {
         Write-Host "  [+] Synced: $($Map.Dst)" -ForegroundColor Green
     }
 }
+
+# Copy standalone tool bootstrap scripts (setup_herdr_suite.ps1, vbox scripts)
+Get-ChildItem -Path (Join-Path $RepoRoot "external\tools") -File -ErrorAction SilentlyContinue | ForEach-Object {
+    $DstScript = Join-Path "$Drive\tools" $_.Name
+    Copy-Item -Path $_.FullName -Destination $DstScript -Force
+    Rewrite-RigPaths -RootPath $DstScript
+    Write-Host "  [+] Synced tool script: $DstScript" -ForegroundColor Green
+}
+
+# Create convenient `agy-ondemand` shim in <Drive>:\tools\sysinternals
+$OnDemandShim = Join-Path "$Drive\tools\sysinternals" "agy-ondemand.cmd"
+$OnDemandPs1 = Join-Path $RepoRoot "agy-ondemand.ps1"
+Set-Content -Path $OnDemandShim -Value "@echo off`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$OnDemandPs1`" %*" -Encoding ASCII
+Write-Host "  [+] Created CLI shim: $OnDemandShim" -ForegroundColor Green
 
 # 3. Deploy Global Skills, Rules, Plugins, Hooks, and MCP Config (~/.gemini/config)
 Write-Host "[2/6] Deploying Skills, Rules, Plugins & Configs to $GeminiConfig ..." -ForegroundColor Yellow

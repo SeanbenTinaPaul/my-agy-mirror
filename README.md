@@ -15,7 +15,12 @@ To protect limited `C:` system SSD capacity on both machines, all heavy tools, v
 | **CLI Shims & RepoGuard (`PATH`)** | `E:\tools\sysinternals` | `D:\tools\sysinternals` | `external/tools/sysinternals/` |
 | **Zero Breach Spyware Triage** | `E:\tools\Zero-Breach-Toolkit` | `D:\tools\Zero-Breach-Toolkit` | `external/tools/Zero-Breach-Toolkit/` |
 | **Browser-Use Tier 2 VLM Venv** | `E:\tools\browser-use\.venv` | `D:\tools\browser-use\.venv` | *(Created on setup via `uv venv`)* |
-| **Elephant-Goldfish Plugin** | `E:\tools\plugins\elephant-goldfish-model` | `D:\tools\plugins\elephant-goldfish-model` | `plugins/elephant-goldfish-model/` |
+| **Elephant-Goldfish Plugin (`egm`)** | `E:\tools\plugins\elephant-goldfish-model` | `D:\tools\plugins\elephant-goldfish-model` | `on-demand/elephant-goldfish-model/` & `plugins/` |
+| **GDM Science Skills (36 Skills)** | `E:\skillsmd_backup\science` | `D:\skillsmd_backup\science` | `on-demand/science/` |
+| **AGY SDK & CLI-Anything Packs** | `E:\antigravity-sdk-python`, `E:\CLI-anything` | On-demand mount via `agy-ondemand.ps1` | `on-demand/google-antigravity-sdk/`, `cli-hub-meta-skill/`, `cli-anything-plugin/` |
+| **AGY Autonomous Controller** | `E:\antigravity-controller` | `D:\antigravity-controller` | `external/antigravity-controller/` |
+| **Desktop & Excel Automation** | `E:\DesktopAutomation`, `E:\ExcelAutomation` | `D:\DesktopAutomation`, `D:\ExcelAutomation` | `external/DesktopAutomation/`, `external/ExcelAutomation/` |
+| **Sherlock, Kensaku & Herdr** | `E:\tools\sherlock`, `kensaku`, `herdr*` | `D:\tools\sherlock`, `kensaku`, `herdr*` | `external/tools/sherlock/`, `kensaku/`, `setup_herdr_suite.ps1` |
 | **Cache Redirection Registry** | `E:\drive_C_cache_store` | `D:\drive_C_cache_store` | `external/drive_C_cache_store/` |
 | **UV Binaries & Cache** | `E:\uv\bin`, `E:\uv\cache` | `D:\uv\bin`, `D:\uv\cache` | *(Configured by `sync-agy-harness.ps1`)* |
 | **NPM & Pip Caches** | `E:\npm-cache`, `E:\pip-cache` | `D:\npm-cache`, `D:\pip-cache` | *(Configured by `sync-agy-harness.ps1`)* |
@@ -121,12 +126,34 @@ guard D:\my-agy-mirror
 
 ---
 
-### 3. Plugins (`plugins/` → `~/.gemini/config/plugins/`)
+### 3. Plugins & On-Demand Packs (`plugins/` & `on-demand/`)
 
-| Plugin | Description |
-| :--- | :--- |
-| **`elephant-goldfish-model`** | Google's EGM plugin for drafting specs, reviewing designs with fresh-context subagents, and checking implementation drift. |
-| **`modern-web-guidance-plugin`** | Chrome DevRel plugin providing `modern-web-guidance` and `chrome-extensions` (Manifest V3) skills. |
+To keep everyday prompt overhead near zero while having heavy multi-stage workflows ready when needed, use [`agy-ondemand.ps1`](agy-ondemand.ps1) (or `agy-ondemand` anywhere in terminal after running `sync-agy-harness.ps1`):
+
+```powershell
+# Check status of all on-demand packs and external toolkits
+.\agy-ondemand.ps1 status
+
+# Mount Elephant-Goldfish Model (EGM plugin + all 7 /egm-* skills)
+.\agy-ondemand.ps1 enable egm
+# Unmount EGM when finished to keep context lean
+.\agy-ondemand.ps1 disable egm
+
+# Mount/unmount other on-demand packs:
+.\agy-ondemand.ps1 enable science       # 36 Google DeepMind Science Skills
+.\agy-ondemand.ps1 enable sdk           # Google Antigravity Python SDK Skill
+.\agy-ondemand.ps1 enable cli-hub       # CLI-Hub Meta-Skill (discover agent-native CLIs)
+.\agy-ondemand.ps1 enable cli-anything  # CLI-Anything Generator & Harness Plugin
+```
+
+| Pack / Plugin | Location in Mirror | Target on Secondary Drive (`E:` / `D:`) | What It Provides |
+| :--- | :--- | :--- | :--- |
+| **`elephant-goldfish-model` (`egm`)** | `on-demand/elephant-goldfish-model/` & `plugins/` | `<Drive>:\tools\plugins\elephant-goldfish-model` | 🐘 Elephant (deep-context spec drafting) + 🐠 Goldfish (0-context subagent reviews): `/egm-brainstorm`, `/egm-draft`, `/egm-review`, `/egm-resolve`, `/egm-drift-report`, `/egm-bootstrap`, `/egm-review-loop` + [`EGM_HANDOUT.md`](on-demand/elephant-goldfish-model/EGM_HANDOUT.md). |
+| **`science`** | `on-demand/science/` | `<Drive>:\skillsmd_backup\science` | 36 Google DeepMind scientific research skills (AlphaFold, AlphaGenome, ChEMBL, PubMed, OpenAlex, Datamol, RDKit, Scanpy, etc.). |
+| **`google-antigravity-sdk` (`sdk`)** | `on-demand/google-antigravity-sdk/` | Mounted to `~/.gemini/config/skills/` on demand | Complete reference & examples for building autonomous agents with the `google-antigravity` Python SDK (`Agent`, `LocalAgentConfig`, `LiteRTAgentConfig`, MCP, policies). |
+| **`cli-hub-meta-skill` (`cli-hub`)** | `on-demand/cli-hub-meta-skill/` | Mounted to `~/.gemini/config/skills/` on demand | Marketplace & matrix discovery for agent-native CLIs (`cli-hub search`, `cli-hub matrix preflight`). |
+| **`cli-anything-plugin` (`cli-anything`)** | `on-demand/cli-anything-plugin/` | Mounted to `~/.gemini/config/plugins/` on demand | Build, test, and refine stateful agent-native CLIs for any GUI/CLI software (`HARNESS.md` methodology). |
+| **`modern-web-guidance-plugin`** | `plugins/modern-web-guidance-plugin/` | `~/.gemini/config/plugins/modern-web-guidance-plugin` | Chrome DevRel `modern-web-guidance` and `chrome-extensions` (Manifest V3) skills. |
 
 ---
 
@@ -145,9 +172,15 @@ guard D:\my-agy-mirror
 
 ---
 
-### 5. External Secondary-Drive Tools (`external/` → `<Drive>:\`)
+### 5. External Secondary-Drive Tools & On-Demand Automation Hubs (`external/` → `<Drive>:\`)
 
 - **[`external/harness2/`](external/harness2/):** Complete Harness² codebase + [`agy_memory.py`](external/harness2/agy_memory.py) serverless SQLite FTS5 Context-Mode engine + curated cross-session lesson index ([`library/index.json`](external/harness2/library/index.json)).
-- **[`external/tools/sysinternals/`](external/tools/sysinternals/):** Global CLI shims (`agent-chrome.cmd`, `agent-task.cmd`, `stop-agent-chrome.cmd`, `guard.cmd`, `repo-guard.cmd`, `skillspector.cmd`, `socket.cmd`), [`repo_guard.py`](external/tools/sysinternals/repo_guard.py) offline supply-chain scanner, and Sysinternals `sigcheck`.
+- **[`external/tools/sysinternals/`](external/tools/sysinternals/):** Global CLI shims (`agent-chrome.cmd`, `agent-task.cmd`, `stop-agent-chrome.cmd`, `guard.cmd`, `repo-guard.cmd`, `skillspector.cmd`, `socket.cmd`, `agy-ondemand.cmd`) and [`repo_guard.py`](external/tools/sysinternals/repo_guard.py) offline supply-chain scanner.
 - **[`external/tools/Zero-Breach-Toolkit/`](external/tools/Zero-Breach-Toolkit/):** Offline spyware & indicator forensic scanner (`run.cmd`, `run.ps1`, `scan/`, `iocs/`, `indicator_cache/`).
+- **[`external/antigravity-controller/`](external/antigravity-controller/):** Autonomous system controller (`controller.py`, `cli.py`, `tools.py`, `run_controller.ps1`) built on the Google Antigravity Python SDK (supports Cloud Gemini + Local Ollama/vLLM).
+- **[`external/DesktopAutomation/`](external/DesktopAutomation/):** Native Windows GUI automation hub (`uiautomation` + `pywinauto` scripts & playbooks) for controlling Win32/WPF/Electron apps with zero vision token drain.
+- **[`external/ExcelAutomation/`](external/ExcelAutomation/):** Pure-Python `openpyxl` spreadsheet automation workspace (`openpyxl_demo.py`, `test_verification.py`).
+- **[`external/tools/sherlock/`](external/tools/sherlock/):** Curated "Social Life" OSINT profile & handle checker (`check_social.ps1`, `check_social.py`).
+- **[`external/tools/kensaku/`](external/tools/kensaku/):** Portable local search & ONNX Runtime bootstrap (`install-verify.ps1`, `kensaku-cli.cmd`, `kensaku-launch.cmd`).
+- **[`external/tools/setup_herdr_suite.ps1`](external/tools/setup_herdr_suite.ps1):** 1-click installer for Herdr agent-native multi-terminal suite (`herdr` TUI, `hc` Core, `herdr-app`) redirected to `<Drive>:\tools\herdr*`.
 - **[`external/drive_C_cache_store/`](external/drive_C_cache_store/):** Master cache redirection ledger (`CACHE_DIRECTORY_INFO.md`) and recovery instructions.
