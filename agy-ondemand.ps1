@@ -21,7 +21,7 @@ param(
     [string]$Action = "status",
 
     [Parameter(Position = 1, Mandatory = $false)]
-    [ValidateSet("egm", "science", "sdk", "cli-hub", "cli-anything", "papermorph", "all")]
+    [ValidateSet("egm", "science", "sdk", "cli-hub", "cli-anything", "cli-matrix", "cli-skills", "docling", "pydantic-ai", "dignified-python", "papermorph", "all")]
     [string]$Target = ""
 )
 
@@ -76,6 +76,35 @@ $Catalog = [ordered]@{
         MountPath   = Join-Path $PluginsDir "cli-anything-plugin"
         SkillMounts = @()
     }
+    "cli-matrix" = @{
+        Name        = "CLI-Hub Capability Matrices (3d-cad, game-dev, image-design, knowledge-research, video-creation)"
+        Type        = "5 Multi-Tool Workflow Matrices"
+        Source      = Join-Path $RepoRoot "on-demand\cli-hub-matrix"
+        MountPath   = Join-Path $SkillsDir "cli-hub-matrix-video-creation"
+        MatrixDirs  = @("3d-cad", "game-development", "image-design", "knowledge-research", "video-creation")
+        SkillMounts = @()
+    }
+    "docling" = @{
+        Name        = "Docling Document Converter Skill (PDF/DOCX/PPTX/OCR/VLM -> MD/JSON)"
+        Type        = "Skill (docling)"
+        Source      = Join-Path $RepoRoot "on-demand\docling"
+        MountPath   = Join-Path $SkillsDir "docling"
+        SkillMounts = @()
+    }
+    "pydantic-ai" = @{
+        Name        = "Building Pydantic AI Agents Skill"
+        Type        = "Skill (building-pydantic-ai-agents)"
+        Source      = Join-Path $RepoRoot "on-demand\building-pydantic-ai-agents"
+        MountPath   = Join-Path $SkillsDir "building-pydantic-ai-agents"
+        SkillMounts = @()
+    }
+    "dignified-python" = @{
+        Name        = "Dignified Python Production Standards (Python 3.10-3.13)"
+        Type        = "Skill (dignified-python)"
+        Source      = Join-Path $RepoRoot "on-demand\dignified-python"
+        MountPath   = Join-Path $SkillsDir "dignified-python"
+        SkillMounts = @()
+    }
     "papermorph" = @{
         Name        = "Papermorph (Animated Web Books, Picture Books & Shorts)"
         Type        = "Skill (papermorph)"
@@ -102,6 +131,8 @@ function Show-Status {
         @{ Name = "Antigravity Controller"; Path = "$Drive\antigravity-controller\run_controller.ps1" },
         @{ Name = "Desktop GUI Automation"; Path = "$Drive\DesktopAutomation\README.md" },
         @{ Name = "Excel Automation Hub";   Path = "$Drive\ExcelAutomation\openpyxl_demo.py" },
+        @{ Name = "Lab API Observer";       Path = "$Drive\lab-api-observer\src\observer.js" },
+        @{ Name = "Spec PDF Downloader";    Path = "$Drive\side_projects\spec_downloader\index.js" },
         @{ Name = "Sherlock Social OSINT";  Path = "$Drive\tools\sherlock\check_social.ps1" },
         @{ Name = "Kensaku Local Search";   Path = "$Drive\tools\kensaku\install-verify.ps1" },
         @{ Name = "Herdr Multi-Terminal";   Path = "$Drive\tools\setup_herdr_suite.ps1" },
@@ -114,14 +145,26 @@ function Show-Status {
         Write-Host ("  {0,-26} {1,-16} {2}" -f $Tk.Name, $Mark, $Tk.Path) -ForegroundColor $Col
     }
     Write-Host "==========================================================================" -ForegroundColor Cyan
-    Write-Host "Usage: .\agy-ondemand.ps1 enable <egm|science|sdk|cli-hub|cli-anything|papermorph|all>"
-    Write-Host "       .\agy-ondemand.ps1 disable <egm|science|sdk|cli-hub|cli-anything|papermorph>"
+    Write-Host "Usage: .\agy-ondemand.ps1 enable <egm|science|sdk|cli-hub|cli-anything|cli-matrix|docling|pydantic-ai|dignified-python|papermorph|all>"
+    Write-Host "       .\agy-ondemand.ps1 disable <pack>"
 }
 
 function Enable-Pack([string]$Key) {
     $Entry = $Catalog[$Key]
     if (-not (Test-Path $Entry.Source)) {
         Write-Error "Source for '$Key' not found at $($Entry.Source)"
+        return
+    }
+    if ($Entry.MatrixDirs) {
+        foreach ($M in $Entry.MatrixDirs) {
+            $MSrc = Join-Path $Entry.Source $M
+            $MDst = Join-Path $SkillsDir "cli-hub-matrix-$M"
+            if (Test-Path $MDst) {
+                Remove-Item -Path $MDst -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            New-Item -ItemType Junction -Path $MDst -Target $MSrc | Out-Null
+            Write-Host "[+] Enabled matrix skill: cli-hub-matrix-$M" -ForegroundColor Green
+        }
         return
     }
     if (Test-Path $Entry.MountPath) {
@@ -145,6 +188,18 @@ function Enable-Pack([string]$Key) {
 
 function Disable-Pack([string]$Key) {
     $Entry = $Catalog[$Key]
+    if ($Entry.MatrixDirs) {
+        foreach ($M in $Entry.MatrixDirs) {
+            $MDst = Join-Path $SkillsDir "cli-hub-matrix-$M"
+            if (Test-Path $MDst) {
+                $Item = Get-Item $MDst -Force
+                if ($Item.LinkType) { cmd.exe /c "rmdir `"$MDst`"" | Out-Null }
+                else { Remove-Item -Path $MDst -Recurse -Force }
+                Write-Host "[-] Disabled matrix skill: cli-hub-matrix-$M" -ForegroundColor Yellow
+            }
+        }
+        return
+    }
     if (Test-Path $Entry.MountPath) {
         $Item = Get-Item $Entry.MountPath -Force
         if ($Item.LinkType) {

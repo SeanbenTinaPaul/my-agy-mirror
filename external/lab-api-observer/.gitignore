@@ -1,0 +1,11 @@
+node_modules/
+captures/raw/*
+!captures/raw/.gitkeep
+captures/requests/*
+!captures/requests/.gitkeep
+captures/responses/*
+!captures/responses/.gitkeep
+captures/screenshots/*
+!captures/screenshots/.gitkeep
+.env
+*.log

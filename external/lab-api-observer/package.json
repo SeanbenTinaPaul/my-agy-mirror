@@ -1,0 +1,17 @@
+{
+  "name": "lab-api-observer",
+  "version": "1.0.0",
+  "description": "Network traffic and API observer for analysis and reverse engineering.",
+  "main": "src/observer.js",
+  "scripts": {
+    "start": "node src/observer.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "puppeteer": "^25.10.0"
+  }
+}

@@ -1,0 +1,24 @@
+
+ollama pull scb10x/typhoon-ocr-7b
+----
+
+mradermacher/typhoon2.1-gemma3-12b-GGUF
+
+hf download hf://mradermacher/typhoon2.1-gemma3-12b-GGUF/typhoon2.1-gemma3-12b.Q8_0.gguf
+
+------
+
+mradermacher/openthaigpt1.5-14b-instruct-GGUF
+
+-------
+mradermacher/openthaigpt1.5-14b-instruct-i1-GGUF
+
+-----
+featherless-ai-quants/openthaigpt-openthaigpt1.5-14b-instruct-GGUF
+
+------
+https://huggingface.co/collections/PaddlePaddle/pp-structurev3
+
+https://huggingface.co/collections/PaddlePaddle/pp-ocrv6
+
+-------\

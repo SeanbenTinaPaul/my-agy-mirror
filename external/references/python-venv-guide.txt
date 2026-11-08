@@ -1,0 +1,44 @@
+Python Virtual Environment 
+
+ดาวน์โหลดและติดตั้ง Python ตัวหลัก
+[✓] Add python.exe to PATH
+กด Disable path length limit ให้กดเลือกไว้ด้วย
+
+python --version
+
+python -m pip install --upgrade pip
+
+
+pip install uv
+
+cd my-folder-a
+
+uv venv .venv --python 3.10
+
+.venv\Scripts\activate
+
+uv pip install "pip==23.0"
+
+
+:: 1. Clone คลังโค้ดลงมาในโฟลเดอร์ย่อย
+git clone https://github.com packages/repo
+
+:: 2. สั่งติดตั้งโดยอิงข้อกำหนดและออปชันเสริมของมัน (เช่น [all] หรือ [dev])
+pip install -e "packages/repo[all]"
+
+
+กรณีติดตั้ง Python หลายเวอร์ชันไว้ในเครื่องอยู่แล้ว
+cd my-folder-a
+
+py --list
+
+py -3.11 -m venv .venv
+
+.venv\Scripts\activate
+
+python -m pip install --upgrade "pip==24.0"
+
+python --version
+pip --version
+
+deactivate

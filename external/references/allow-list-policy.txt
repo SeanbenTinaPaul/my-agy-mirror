@@ -1,0 +1,8 @@
+allow list 
+(?i)^(node|npm|npx|yarn|pnpm|python|python3|pip|venv|git|cargo|rustc|go|java|javac|mvn|gradle|docker|docker-compose|ollama|curl|wget|dir|ls|cd|mkdir|md|type|cat|echo)(\s+.*)?$
+
+ask list
+(?i)^.*(sudo|gsudo|runas|Start-Process.*-Verb\s+RunAs|Set-ExecutionPolicy|icacls|takeown|net\s+localgroup\s+administrators|Add-LocalGroupMember|sc\s+config|sc\s+stop|sc\s+delete|net\s+stop|powershell.*-ExecutionPolicy).*$
+
+deny list
+(?i)^.*(Format-Volume|Initialize-Disk|Clear-Disk|Remove-Item\s+-Recurse\s+-\s*Force\s+(C:|\\|\$env:SystemRoot)|Remove-ItemProperty.*Registry|del\s+.*?C:\\|format\s+C:|rd\s+/s\s+/q\s+C:|Stop-Computer|Restart-Computer|shutdown|Stop-Service\s+-Name\s+(WinDefend|MpsSvc)|netsh\s+advfirewall\s+set.*off|Disable-NetFirewallRule|net\s+user\s+.*?\s+/add|New-LocalUser|Remove-LocalUser|reg\s+delete|vssadmin\s+delete\s+shadows).*$

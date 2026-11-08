@@ -105,6 +105,10 @@ $ExternalMappings = @(
     @{ Src = Join-Path $RepoRoot "external\antigravity-controller";    Dst = "$Drive\antigravity-controller" },
     @{ Src = Join-Path $RepoRoot "external\DesktopAutomation";         Dst = "$Drive\DesktopAutomation" },
     @{ Src = Join-Path $RepoRoot "external\ExcelAutomation";           Dst = "$Drive\ExcelAutomation" },
+    @{ Src = Join-Path $RepoRoot "external\lab-api-observer";          Dst = "$Drive\lab-api-observer" },
+    @{ Src = Join-Path $RepoRoot "external\sideProjectScripts";        Dst = "$Drive\sideProjectScripts" },
+    @{ Src = Join-Path $RepoRoot "external\Zero-Noise-Procurement";    Dst = "$Drive\side_projects\Zero-Noise-Procurement" },
+    @{ Src = Join-Path $RepoRoot "external\spec_downloader";           Dst = "$Drive\side_projects\spec_downloader" },
     @{ Src = Join-Path $RepoRoot "on-demand\elephant-goldfish-model";  Dst = "$Drive\tools\plugins\elephant-goldfish-model" },
     @{ Src = Join-Path $RepoRoot "on-demand\science";                  Dst = "$Drive\skillsmd_backup\science" }
 )
