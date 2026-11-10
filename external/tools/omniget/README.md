@@ -1,19 +1,32 @@
-# OmniGet Tool Mirror
+# OmniGet Lightweight Runner & Sync Recipe
 
 - **Tool:** OmniGet (Universal Media Downloader & MCP Server)
 - **Repo:** https://github.com/OpenSelena/omniget
-- **Version:** v0.15.0
-- **Primary Rig Location:** `<Drive>:\tools\omniget\`
-  - Lenovo Laptop: `E:\tools\omniget\`
-  - Desktop Workstation: `D:\tools\omniget\`
+- **Target Location:** `<Drive>:\tools\omniget\`
+  - Rig 1 (Lenovo Laptop): `E:\tools\omniget\`
+  - Rig 2 (Desktop Workstation): `D:\tools\omniget\`
 
-## Files
-- `omniget.exe`: Desktop GUI binary (v0.15.0)
-- `omniget-cli.exe`: CLI binary (v0.15.0)
-- `portable.txt`: Zero-byte marker file ensuring all dependencies (`yt-dlp`, `ffmpeg`, databases, cookies, caches) reside in `data/` next to the executable, avoiding drive `C:` exhaustion.
+## Files in Mirror
+- `run_omniget.ps1`: Dynamic drive-letter path resolver that executes `omniget-cli.exe` without hardcoding drive letters.
+- `install_omniget.ps1`: On-demand bootstrap script that downloads the prebuilt portable GUI binary and CLI from GitHub Releases to `<Drive>:\tools\omniget\` and creates `portable.txt`.
+- `README.md`: This reference documentation.
 
-## Quick CLI Execution
+> [!NOTE]
+> Heavy binaries (`omniget.exe`, `omniget-cli.exe`, `yt-dlp`, `ffmpeg`) and runtime databases/caches are **not tracked in git**. They are downloaded directly into `<Drive>:\tools\omniget\` to protect git repo size and prevent multi-rig database conflicts.
+
+## Usage
+
+### On a New Rig (e.g. Desktop Workstation `D:`):
+Run the bootstrap script once:
 ```powershell
-& "<Drive>:\tools\omniget\omniget-cli.exe" info "https://www.youtube.com/watch?v=VIDEO_ID"
-& "<Drive>:\tools\omniget\omniget-cli.exe" download "https://www.youtube.com/watch?v=VIDEO_ID" -q 1080 -o "<Drive>:\Downloads"
+powershell -ExecutionPolicy Bypass -File .\install_omniget.ps1
+```
+
+### Running CLI via the Runner:
+```powershell
+# Probe video info
+.\run_omniget.ps1 info "https://www.youtube.com/watch?v=VIDEO_ID"
+
+# Download video (1080p)
+.\run_omniget.ps1 download "https://www.youtube.com/watch?v=VIDEO_ID" -q 1080 -o "<Drive>:\Downloads"
 ```

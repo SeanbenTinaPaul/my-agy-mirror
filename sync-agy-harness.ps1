@@ -182,6 +182,7 @@ $ExternalMappings = @(
     @{ Src = Join-Path $RepoRoot "external\tools\Zero-Breach-Toolkit"; Dst = "$Drive\tools\Zero-Breach-Toolkit" },
     @{ Src = Join-Path $RepoRoot "external\tools\sherlock";            Dst = "$Drive\tools\sherlock" },
     @{ Src = Join-Path $RepoRoot "external\tools\kensaku";             Dst = "$Drive\tools\kensaku" },
+    @{ Src = Join-Path $RepoRoot "external\tools\omniget";             Dst = "$Drive\tools\omniget" },
     @{ Src = Join-Path $RepoRoot "external\drive_C_cache_store";       Dst = "$Drive\drive_C_cache_store" },
     @{ Src = Join-Path $RepoRoot "external\antigravity-controller";    Dst = "$Drive\antigravity-controller" },
     @{ Src = Join-Path $RepoRoot "external\DesktopAutomation";         Dst = "$Drive\DesktopAutomation" },
