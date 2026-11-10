@@ -91,6 +91,18 @@ if ($Export) {
         Write-Host "  [+] Exported Harness2 INDEX.md" -ForegroundColor Green
     }
 
+    $ClIni = "$Drive\tools\CursorLingo\CursorLingo.ini"
+    $ClWords = "$Drive\tools\CursorLingo\CursorLingo.words"
+    $ClDst = Join-Path $RepoRoot "external\tools\CursorLingo"
+    if (Test-Path $ClIni) {
+        New-Item -ItemType Directory -Path $ClDst -Force | Out-Null
+        Copy-Item -Path $ClIni -Destination (Join-Path $ClDst "CursorLingo.ini") -Force
+        if (Test-Path $ClWords) {
+            Copy-Item -Path $ClWords -Destination (Join-Path $ClDst "CursorLingo.words") -Force
+        }
+        Write-Host "  [+] Exported CursorLingo settings & words" -ForegroundColor Green
+    }
+
     if ($DriveLetter -ne "E" -or $UserHome -ne "C:\Users\USER") {
         Write-Host "[*] Normalizing paths to canonical E:\ and C:\Users\USER ..." -ForegroundColor Yellow
         $TextExts = @(".md", ".json", ".py", ".bat", ".cmd", ".ps1", ".txt", ".yaml", ".yml", ".toml")
@@ -183,6 +195,7 @@ $ExternalMappings = @(
     @{ Src = Join-Path $RepoRoot "external\tools\sherlock";            Dst = "$Drive\tools\sherlock" },
     @{ Src = Join-Path $RepoRoot "external\tools\kensaku";             Dst = "$Drive\tools\kensaku" },
     @{ Src = Join-Path $RepoRoot "external\tools\omniget";             Dst = "$Drive\tools\omniget" },
+    @{ Src = Join-Path $RepoRoot "external\tools\CursorLingo";         Dst = "$Drive\tools\CursorLingo" },
     @{ Src = Join-Path $RepoRoot "external\drive_C_cache_store";       Dst = "$Drive\drive_C_cache_store" },
     @{ Src = Join-Path $RepoRoot "external\antigravity-controller";    Dst = "$Drive\antigravity-controller" },
     @{ Src = Join-Path $RepoRoot "external\DesktopAutomation";         Dst = "$Drive\DesktopAutomation" },
@@ -350,6 +363,26 @@ if (-not (Test-Path $OrxExe)) {
     }
 } else {
     Write-Host "  [+] OpenResearch CLI (orx.exe) present at $OrxExe" -ForegroundColor Green
+}
+
+# Ensure CursorLingo Windows Startup Shortcut
+$CursorLingoExe = "$Drive\tools\CursorLingo\CursorLingo.exe"
+if (Test-Path $CursorLingoExe) {
+    try {
+        $StartupFolder = [System.Environment]::GetFolderPath("Startup")
+        $ShortcutPath = Join-Path $StartupFolder "CursorLingo.lnk"
+        if (-not (Test-Path $ShortcutPath)) {
+            $WshShell = New-Object -ComObject WScript.Shell
+            $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
+            $Shortcut.TargetPath = $CursorLingoExe
+            $Shortcut.WorkingDirectory = "$Drive\tools\CursorLingo"
+            $Shortcut.Description = "CursorLingo Keyboard Layout Indicator"
+            $Shortcut.Save()
+            Write-Host "  [+] Created CursorLingo Windows Startup shortcut: $ShortcutPath" -ForegroundColor Green
+        }
+    } catch {
+        Write-Warning "Could not update CursorLingo startup shortcut: $_"
+    }
 }
 
 Write-Host "[6/6] Running Harness² Self-Check ..." -ForegroundColor Yellow

@@ -21,6 +21,7 @@ To protect limited `C:` system SSD capacity on both machines, all heavy tools, v
 | **AGY Autonomous Controller** | `E:\antigravity-controller` | `D:\antigravity-controller` | `external/antigravity-controller/` |
 | **Desktop & Excel Automation** | `E:\DesktopAutomation`, `E:\ExcelAutomation` | `D:\DesktopAutomation`, `D:\ExcelAutomation` | `external/DesktopAutomation/`, `external/ExcelAutomation/` |
 | **Sherlock, Kensaku & Herdr** | `E:\tools\sherlock`, `kensaku`, `herdr*` | `D:\tools\sherlock`, `kensaku`, `herdr*` | `external/tools/sherlock/`, `kensaku/`, `setup_herdr_suite.ps1` |
+| **CursorLingo Keyboard Indicator** | `E:\tools\CursorLingo` | `D:\tools\CursorLingo` | `external/tools/CursorLingo/` |
 | **Cache Redirection Registry** | `E:\drive_C_cache_store` | `D:\drive_C_cache_store` | `external/drive_C_cache_store/` |
 | **UV Binaries & Cache** | `E:\uv\bin`, `E:\uv\cache` | `D:\uv\bin`, `D:\uv\cache` | *(Configured by `sync-agy-harness.ps1`)* |
 | **NPM & Pip Caches** | `E:\npm-cache`, `E:\pip-cache` | `D:\npm-cache`, `D:\pip-cache` | *(Configured by `sync-agy-harness.ps1`)* |
@@ -195,4 +196,5 @@ To keep everyday prompt overhead near zero while having heavy multi-stage workfl
 - **[`external/tools/kensaku/`](external/tools/kensaku/):** Portable local search & ONNX Runtime bootstrap (`install-verify.ps1`, `kensaku-cli.cmd`, `kensaku-launch.cmd`).
 - **[`external/tools/setup_herdr_suite.ps1`](external/tools/setup_herdr_suite.ps1):** 1-click installer for Herdr agent-native multi-terminal suite (`herdr` TUI, `hc` Core, `herdr-app`) redirected to `<Drive>:\tools\herdr*`.
 - **[`external/tools/setup_openresearch.ps1`](external/tools/setup_openresearch.ps1):** 1-click installer & security hardener for OpenResearch CLI (`orx` v0.2.25) redirected to `<Drive>:\tools\openresearch\bin\orx.exe`.
+- **[`external/tools/CursorLingo/`](external/tools/CursorLingo/):** Ultra-lightweight (~350 KB) native mouse cursor language badge & EN/TH auto-fix utility (`CursorLingo.exe`, custom `CursorLingo.ini`, and personal `CursorLingo.words`).
 - **[`external/drive_C_cache_store/`](external/drive_C_cache_store/):** Master cache redirection ledger (`CACHE_DIRECTORY_INFO.md`) and recovery instructions.
