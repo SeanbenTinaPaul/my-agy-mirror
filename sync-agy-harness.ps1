@@ -339,6 +339,18 @@ if (-not (Test-Path $UvxPath)) {
     }
 }
 
+# Check / Bootstrap OpenResearch CLI (orx.exe)
+$OrxExe = "$Drive\tools\openresearch\bin\orx.exe"
+if (-not (Test-Path $OrxExe)) {
+    Write-Host "  [*] OpenResearch CLI not found. Running auto-bootstrap at $Drive\tools\openresearch\bin ..." -ForegroundColor Yellow
+    $SetupOrxScript = Join-Path $RepoRoot "external\tools\setup_openresearch.ps1"
+    if (Test-Path $SetupOrxScript) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SetupOrxScript -Drive $Drive
+    }
+} else {
+    Write-Host "  [+] OpenResearch CLI (orx.exe) present at $OrxExe" -ForegroundColor Green
+}
+
 Write-Host "[6/6] Running Harness² Self-Check ..." -ForegroundColor Yellow
 $AgyMem = "$Drive\harness2\agy_memory.py"
 if (Test-Path $AgyMem) {

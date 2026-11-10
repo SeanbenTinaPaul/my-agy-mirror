@@ -194,4 +194,5 @@ To keep everyday prompt overhead near zero while having heavy multi-stage workfl
 - **[`external/tools/sherlock/`](external/tools/sherlock/):** Curated "Social Life" OSINT profile & handle checker (`check_social.ps1`, `check_social.py`).
 - **[`external/tools/kensaku/`](external/tools/kensaku/):** Portable local search & ONNX Runtime bootstrap (`install-verify.ps1`, `kensaku-cli.cmd`, `kensaku-launch.cmd`).
 - **[`external/tools/setup_herdr_suite.ps1`](external/tools/setup_herdr_suite.ps1):** 1-click installer for Herdr agent-native multi-terminal suite (`herdr` TUI, `hc` Core, `herdr-app`) redirected to `<Drive>:\tools\herdr*`.
+- **[`external/tools/setup_openresearch.ps1`](external/tools/setup_openresearch.ps1):** 1-click installer & security hardener for OpenResearch CLI (`orx` v0.2.25) redirected to `<Drive>:\tools\openresearch\bin\orx.exe`.
 - **[`external/drive_C_cache_store/`](external/drive_C_cache_store/):** Master cache redirection ledger (`CACHE_DIRECTORY_INFO.md`) and recovery instructions.
