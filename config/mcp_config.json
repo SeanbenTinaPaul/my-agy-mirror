@@ -7,14 +7,12 @@
       "serverUrl": "https://mcp.exa.ai/mcp"
     },
     "context7": {
-      "command": "E:\\nodejs\\node.exe",
-      "args": [
-        "E:\\mcp-servers\\node\\node_modules\\@upstash\\context7-mcp\\dist\\index.js"
-      ]
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp"]
     },
     "free-search": {
-      "command": "E:\\uv\\tools\\free-search-mcp\\Scripts\\free-search-mcp.exe",
-      "args": [],
+      "command": "E:\\uv\\bin\\uvx.exe",
+      "args": ["free-search-mcp"],
       "env": {
         "UV_CACHE_DIR": "E:\\uv\\cache",
         "UV_TOOL_DIR": "E:\\uv\\tools",
@@ -22,8 +20,8 @@
       }
     },
     "mcpsurfr": {
-      "command": "E:\\uv\\tools\\mcpsurfr\\Scripts\\mcpsurfr.exe",
-      "args": [],
+      "command": "E:\\uv\\bin\\uvx.exe",
+      "args": ["--from", "git+https://github.com/nkapila6/mcpsurfr", "mcpsurfr"],
       "env": {
         "UV_CACHE_DIR": "E:\\uv\\cache",
         "UV_TOOL_DIR": "E:\\uv\\tools",
@@ -31,10 +29,8 @@
       }
     },
     "open-websearch": {
-      "command": "E:\\nodejs\\node.exe",
-      "args": [
-        "E:\\mcp-servers\\node\\node_modules\\open-websearch\\build\\index.js"
-      ],
+      "command": "npx",
+      "args": ["-y", "open-websearch@latest"],
       "env": {
         "MODE": "stdio",
         "DEFAULT_SEARCH_ENGINE": "duckduckgo",
