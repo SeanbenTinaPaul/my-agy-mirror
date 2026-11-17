@@ -1,6 +1,6 @@
 ---
 name: browser-harness
-description: "Automate authenticated web tasks using an isolated Chrome profile and browser-harness. Use when logging into SaaS dashboards, solving 2FA, or scraping protected web pages."
+description: "Automate authenticated web tasks using an isolated Chrome profile and browser-harness. Use when logging into SaaS dashboards, solving 2FA, scraping protected web pages, or when invoking /darkside, darkside, /whiteside, or whiteside (which control ONLY the browser-harness Chrome window positioning, never general desktop GUIs or programming UI themes)."
 ---
 
 # Browser Harness (Occasional Authenticated Web Automation)
@@ -89,19 +89,29 @@ For Moodle course automation (`https://e-learning.dld.go.th/moodle/`):
 
 ---
 
-## 5. Window Positioning: Darkside Mode vs. Whiteside Mode
+## 5. Window Positioning: Darkside Mode (`/darkside`) vs. Whiteside Mode (`/whiteside`)
 
-Depending on whether you want silent background execution or live visual observation, two window positioning modes are supported:
+> [!IMPORTANT]
+> **Strict Scope — Controlled Chrome Browser ONLY (Not General GUI or Programming UI):**
+> - **`/darkside` (or `darkside`) and `/whiteside` (or `whiteside`) apply EXCLUSIVELY to the Chrome browser instance controlled by `browser-harness` (`agent-chrome` / CDP-attached Chrome).**
+> - **Never misinterpret them** as instructions for arbitrary desktop GUI software (Win32/WPF/Electron apps, IDEs, terminals) or as programming/frontend UI color themes (CSS dark mode / light mode).
+> - **Why Darkside Exists:** Due to limited desktop display space, invoking `/darkside` moves the controlled Chrome window offscreen to omit desktop-display workspace interference (preventing window popups, screen occlusion, and focus stealing). This allows the user to smoothly continue other desktop routines simultaneously alongside `browser-harness` execution.
 
-### A. Darkside Mode (Offscreen Stealth Bounding)
+Depending on whether you want zero-interference background execution or live visual observation of the controlled Chrome browser, two window positioning modes are supported:
+
+### A. Darkside Mode (`/darkside` — Offscreen Stealth Bounding for Controlled Chrome)
+* **Trigger Shorthand:** `/darkside` or `darkside`
+* **Target:** Only the `browser-harness` controlled Chrome browser window.
 * **Coordinates:** Offscreen at `(-32000, -32000)` using `0x0014` flags (`SWP_NOZORDER | SWP_NOACTIVATE`).
-* **Use Case:** Background automation tasks where the user is working on other programs simultaneously and requires zero visual popups, window flashing, or focus-stealing.
+* **Purpose & Use Case:** Eliminates desktop-display workspace interference when display space is limited. The user can comfortably run other desktop routines and applications without Chrome covering the screen, flashing popups, or stealing window focus.
 * **Advantage Over Headless:** Runs real interactive GUI Chrome (GPU acceleration, extensions, session cookies) while avoiding anti-bot/Cloudflare headless triggers.
 * **Fallback Guarantee:** Safely returns to normal bounding `(0, 0)` upon task completion or unexpected error.
 
-### B. Whiteside Mode (Usual Visible (0,0) Bounding)
+### B. Whiteside Mode (`/whiteside` — Usual Visible `(0, 0)` Bounding for Controlled Chrome)
+* **Trigger Shorthand:** `/whiteside` or `whiteside`
+* **Target:** Only the `browser-harness` controlled Chrome browser window.
 * **Coordinates:** Onscreen at usual `(0, 0)` bounding (or user-specified coordinates).
-* **Use Case:** Live visual observation, human-in-the-loop inspection, screen demos, and interactive debugging where the user wants to watch Chrome live.
+* **Purpose & Use Case:** Restores or keeps the controlled Chrome browser window onscreen for live visual observation, human-in-the-loop inspection, screen demos, and interactive debugging.
 
 ---
 

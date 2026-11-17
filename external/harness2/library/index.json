@@ -143,6 +143,25 @@
       "confidence": "high",
       "hits": 1,
       "updated_at": "2026-11-08T22:00:00Z"
+    },
+    {
+      "id": "inv-browser-harness-4ec9fa37",
+      "dim": "INV",
+      "domain": "browser-harness",
+      "cues": [
+        "/darkside",
+        "/whiteside",
+        "browser-harness",
+        "chrome window",
+        "darkside",
+        "whiteside"
+      ],
+      "lesson": "'/darkside' and '/whiteside' (or darkside/whiteside) apply ONLY to the browser-harness controlled Chrome browser (never general GUI apps or UI themes). Darkside moves Chrome offscreen (-32000,-32000) to omit desktop-display interference on limited screen space so the user can do other routines smoothly; Whiteside keeps/restores Chrome at visible (0,0).",
+      "evidence": "User clarification: agent previously misconstrued /darkside or whiteside as general GUI or programming UI dark/light mode.",
+      "script": null,
+      "confidence": "high",
+      "hits": 1,
+      "updated_at": "2026-11-17T02:56:04Z"
     }
   ]
 }
