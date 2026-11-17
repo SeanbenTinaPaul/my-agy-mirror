@@ -315,7 +315,7 @@ Set-Content -Path $PipIniPath -Value "[global]`ncache-dir = $Drive\pip-cache" -E
 Write-Host "  [+] Configured $PipIniPath" -ForegroundColor Green
 
 # 5. Ensure <Drive>:\tools\sysinternals and <Drive>:\uv\bin are in User PATH
-Write-Host "[4/6] Updating User PATH for CLI Shims (`agent-chrome`, `guard`, `skillspector`, `uvx`) ..." -ForegroundColor Yellow
+Write-Host "[4/6] Updating User PATH for CLI Shims (`agent-chrome`, `guard`, `rea`, `skillspector`, `uvx`) ..." -ForegroundColor Yellow
 
 $UserPath = [System.Environment]::GetEnvironmentVariable("Path", "User")
 if (-not $UserPath) { $UserPath = "" }
@@ -363,6 +363,18 @@ if (-not (Test-Path $OrxExe)) {
     }
 } else {
     Write-Host "  [+] OpenResearch CLI (orx.exe) present at $OrxExe" -ForegroundColor Green
+}
+
+# Check / Bootstrap REA (Reverse Engineer Anything)
+$ReaMain = "$Drive\tools\rea\dist\mcp\main.js"
+if (-not (Test-Path $ReaMain)) {
+    Write-Host "  [*] REA compiled runtime not found. Running auto-bootstrap at $Drive\tools\rea ..." -ForegroundColor Yellow
+    $SetupReaScript = Join-Path $RepoRoot "external\tools\setup_rea.ps1"
+    if (Test-Path $SetupReaScript) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SetupReaScript -Drive $Drive
+    }
+} else {
+    Write-Host "  [+] REA compiled runtime present at $ReaMain" -ForegroundColor Green
 }
 
 # Ensure CursorLingo Windows Startup Shortcut

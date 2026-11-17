@@ -135,8 +135,9 @@ function Show-Status {
         @{ Name = "Spec PDF Downloader";    Path = "$Drive\side_projects\spec_downloader\index.js" },
         @{ Name = "Sherlock Social OSINT";  Path = "$Drive\tools\sherlock\check_social.ps1" },
         @{ Name = "Kensaku Local Search";   Path = "$Drive\tools\kensaku\install-verify.ps1" },
-        @{ Name = "Herdr Multi-Terminal";   Path = "$Drive\tools\setup_herdr_suite.ps1" },
-        @{ Name = "Zero-Breach Toolkit";    Path = "$Drive\tools\Zero-Breach-Toolkit\run.ps1" }
+        @{ Name = "Herdr Multi-Terminal";    Path = "$Drive\tools\setup_herdr_suite.ps1" },
+        @{ Name = "REA Reverse Engineering"; Path = "$Drive\tools\rea\scripts\rea.mjs" },
+        @{ Name = "Zero-Breach Toolkit";     Path = "$Drive\tools\Zero-Breach-Toolkit\run.ps1" }
     )
     foreach ($Tk in $Toolkits) {
         $Exists = Test-Path $Tk.Path

@@ -1,6 +1,6 @@
 # Antigravity (AGY) Harness Mirror (`my-agy-mirror`)
 
-Complete cross-rig synchronization mirror for **Google Antigravity (AGY)** — bundling all **22 custom skills**, **4 global rules**, **2 plugins**, **lifecycle hooks (`hooks.json`)**, **MCP server definitions (`mcp_config.json`)**, and **secondary-drive runtime engines (`harness2`, `sysinternals`, `Zero-Breach-Toolkit`, `drive_C_cache_store`)**.
+Complete cross-rig synchronization mirror for **Google Antigravity (AGY)** — bundling all **23 custom skills**, **4 global rules**, **2 plugins**, **lifecycle hooks (`hooks.json`)**, **MCP server definitions (`mcp_config.json`)**, and **secondary-drive runtime engines (`harness2`, `sysinternals`, `Zero-Breach-Toolkit`, `drive_C_cache_store`)**.
 
 ---
 
@@ -21,6 +21,7 @@ To protect limited `C:` system SSD capacity on both machines, all heavy tools, v
 | **AGY Autonomous Controller** | `E:\antigravity-controller` | `D:\antigravity-controller` | `external/antigravity-controller/` |
 | **Desktop & Excel Automation** | `E:\DesktopAutomation`, `E:\ExcelAutomation` | `D:\DesktopAutomation`, `D:\ExcelAutomation` | `external/DesktopAutomation/`, `external/ExcelAutomation/` |
 | **Sherlock, Kensaku & Herdr** | `E:\tools\sherlock`, `kensaku`, `herdr*` | `D:\tools\sherlock`, `kensaku`, `herdr*` | `external/tools/sherlock/`, `kensaku/`, `setup_herdr_suite.ps1` |
+| **REA (Reverse Engineer Anything)** | `E:\tools\rea` | `D:\tools\rea` | `external/tools/setup_rea.ps1` & `rea.cmd` |
 | **CursorLingo Keyboard Indicator** | `E:\tools\CursorLingo` | `D:\tools\CursorLingo` | `external/tools/CursorLingo/` |
 | **Cache Redirection Registry** | `E:\drive_C_cache_store` | `D:\drive_C_cache_store` | `external/drive_C_cache_store/` |
 | **UV Binaries & Cache** | `E:\uv\bin`, `E:\uv\cache` | `D:\uv\bin`, `D:\uv\cache` | *(Configured by `sync-agy-harness.ps1`)* |
@@ -112,6 +113,7 @@ guard D:\my-agy-mirror
 | **ponytail-audit** | Self-contained | Whole-codebase quality audit for bugs, load bottlenecks, dead code, and security risks. |
 | **ponytail-debt** | Self-contained | Technical debt ledger tracking deferred tasks and `ponytail:` shortcut comments. |
 | **ponytail-review** | Self-contained | In-depth quality review of code changes and pull requests. |
+| **reverse-engineer-anything** | `<Drive>:\tools\rea`, `<Drive>:\tools\sysinternals\rea.cmd` | Reverse engineer native binaries, Electron/JS apps, .NET assemblies, APKs, firmware, and browser targets via REA MCP (`255` tools) and CLI. |
 | **skillspector** | `<Drive>:\tools\sysinternals\skillspector.cmd` | Security scanner for AI agent skills, prompts, and MCP configurations (prompt injection, taint flows, dangerous exec). |
 | **spec-researcher** | Uses MCP stack (`mcpsurfr`, `free-search`, `context7`) | Strict zero-parametric-trust tool/library evaluator with live 2026 search verification and calibrated verdicts. |
 | **zero-breach-toolkit** | `<Drive>:\tools\Zero-Breach-Toolkit` | Spyware forensic triage and indicator scanner for authorized computer scopes or Android/iPhone backups. |
@@ -177,13 +179,14 @@ To keep everyday prompt overhead near zero while having heavy multi-stage workfl
   - `free-search` (`<Drive>:\uv\bin\uvx.exe free-search-mcp`)
   - `mcpsurfr` (`<Drive>:\uv\bin\uvx.exe --from git+https://github.com/nkapila6/mcpsurfr mcpsurfr`)
   - `open-websearch` (`npx -y open-websearch@latest`)
+  - `rea` (`<Drive>:\nodejs\node.exe <Drive>:\tools\rea\scripts\rea.mjs mcp`)
 
 ---
 
 ### 5. External Secondary-Drive Tools & On-Demand Automation Hubs (`external/` → `<Drive>:\`)
 
 - **[`external/harness2/`](external/harness2/):** Complete Harness² codebase + [`agy_memory.py`](external/harness2/agy_memory.py) serverless SQLite FTS5 Context-Mode engine + curated cross-session lesson index ([`library/index.json`](external/harness2/library/index.json)).
-- **[`external/tools/sysinternals/`](external/tools/sysinternals/):** Global CLI shims (`agent-chrome.cmd`, `agent-task.cmd`, `stop-agent-chrome.cmd`, `guard.cmd`, `repo-guard.cmd`, `skillspector.cmd`, `socket.cmd`, `agy-ondemand.cmd`) and [`repo_guard.py`](external/tools/sysinternals/repo_guard.py) offline supply-chain scanner.
+- **[`external/tools/sysinternals/`](external/tools/sysinternals/):** Global CLI shims (`agent-chrome.cmd`, `agent-task.cmd`, `stop-agent-chrome.cmd`, `guard.cmd`, `rea.cmd`, `repo-guard.cmd`, `skillspector.cmd`, `socket.cmd`, `agy-ondemand.cmd`) and [`repo_guard.py`](external/tools/sysinternals/repo_guard.py) offline supply-chain scanner.
 - **[`external/tools/Zero-Breach-Toolkit/`](external/tools/Zero-Breach-Toolkit/):** Offline spyware & indicator forensic scanner (`run.cmd`, `run.ps1`, `scan/`, `iocs/`, `indicator_cache/`).
 - **[`external/antigravity-controller/`](external/antigravity-controller/):** Autonomous system controller (`controller.py`, `cli.py`, `tools.py`, `run_controller.ps1`) built on the Google Antigravity Python SDK (supports Cloud Gemini + Local Ollama/vLLM).
 - **[`external/DesktopAutomation/`](external/DesktopAutomation/):** Native Windows GUI automation hub (`uiautomation` + `pywinauto` scripts & playbooks) for controlling Win32/WPF/Electron apps with zero vision token drain.
@@ -196,5 +199,6 @@ To keep everyday prompt overhead near zero while having heavy multi-stage workfl
 - **[`external/tools/kensaku/`](external/tools/kensaku/):** Portable local search & ONNX Runtime bootstrap (`install-verify.ps1`, `kensaku-cli.cmd`, `kensaku-launch.cmd`).
 - **[`external/tools/setup_herdr_suite.ps1`](external/tools/setup_herdr_suite.ps1):** 1-click installer for Herdr agent-native multi-terminal suite (`herdr` TUI, `hc` Core, `herdr-app`) redirected to `<Drive>:\tools\herdr*`.
 - **[`external/tools/setup_openresearch.ps1`](external/tools/setup_openresearch.ps1):** 1-click installer & security hardener for OpenResearch CLI (`orx` v0.2.25) redirected to `<Drive>:\tools\openresearch\bin\orx.exe`.
+- **[`external/tools/setup_rea.ps1`](external/tools/setup_rea.ps1):** 1-click bootstrap & builder for [REA](https://github.com/morluto/rea) (`<Drive>:\tools\rea\`), restoring Windows native controls, aligning the Node 24.x floor if needed, compiling runtime/skill artifacts, and enabling the `rea` CLI shim.
 - **[`external/tools/CursorLingo/`](external/tools/CursorLingo/):** Ultra-lightweight (~350 KB) native mouse cursor language badge & EN/TH auto-fix utility (`CursorLingo.exe`, custom `CursorLingo.ini`, and personal `CursorLingo.words`).
 - **[`external/drive_C_cache_store/`](external/drive_C_cache_store/):** Master cache redirection ledger (`CACHE_DIRECTORY_INFO.md`) and recovery instructions.
