@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     On-Demand Tool & Skill Pack Toggle for Antigravity (AGY)
 .DESCRIPTION
@@ -13,6 +13,8 @@
     .\agy-ondemand.ps1 enable science
     .\agy-ondemand.ps1 enable sdk
     .\agy-ondemand.ps1 enable cli-hub
+    .\agy-ondemand.ps1 enable codegraph
+    .\agy-ondemand.ps1 disable codegraph
 #>
 [CmdletBinding()]
 param(
@@ -21,8 +23,11 @@ param(
     [string]$Action = "status",
 
     [Parameter(Position = 1, Mandatory = $false)]
-    [ValidateSet("egm", "science", "sdk", "cli-hub", "cli-anything", "cli-matrix", "cli-skills", "docling", "pydantic-ai", "dignified-python", "papermorph", "all")]
-    [string]$Target = ""
+    [ValidateSet("egm", "science", "sdk", "cli-hub", "cli-anything", "cli-matrix", "cli-skills", "docling", "pydantic-ai", "dignified-python", "papermorph", "codegraph", "all")]
+    [string]$Target = "",
+
+    [Parameter(Mandatory = $false)]
+    [string]$McpConfigPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,8 +39,15 @@ elseif (-not (Test-Path "$Drive\tools") -and (Test-Path "E:\tools")) { $Drive = 
 $GeminiConfig = Join-Path $HOME ".gemini\config"
 $SkillsDir = Join-Path $GeminiConfig "skills"
 $PluginsDir = Join-Path $GeminiConfig "plugins"
-New-Item -ItemType Directory -Path $SkillsDir -Force | Out-Null
-New-Item -ItemType Directory -Path $PluginsDir -Force | Out-Null
+$ResolvedMcpConfig = if ([string]::IsNullOrWhiteSpace($McpConfigPath)) { Join-Path $GeminiConfig "mcp_config.json" } else { $McpConfigPath }
+if ([string]::IsNullOrWhiteSpace($McpConfigPath)) {
+    try {
+        New-Item -ItemType Directory -Path $SkillsDir -Force | Out-Null
+        New-Item -ItemType Directory -Path $PluginsDir -Force | Out-Null
+    } catch {
+        Write-Warning "Could not ensure $SkillsDir / ${PluginsDir}: $($_.Exception.Message)"
+    }
+}
 
 $Catalog = [ordered]@{
     "egm" = @{
@@ -112,6 +124,27 @@ $Catalog = [ordered]@{
         MountPath   = Join-Path $SkillsDir "papermorph"
         SkillMounts = @()
     }
+    "codegraph" = @{
+        Name       = "CodeGraph Local AST Knowledge Graph MCP (Hardened Refactor Mode)"
+        Type       = "MCP Server (explore, impact, callers, callees, node, search; dedup on; telemetry off)"
+        Kind       = "mcp"
+        McpKey     = "codegraph"
+        BinaryPath = "$Drive\tools\codegraph\current\node.exe"
+        EntryPath  = "$Drive\tools\codegraph\current\lib\dist\bin\codegraph.js"
+    }
+}
+
+function Test-McpServerEnabled([string]$Key) {
+    try {
+        if (-not (Test-Path -LiteralPath $ResolvedMcpConfig)) { return $false }
+        $Raw = [System.IO.File]::ReadAllText($ResolvedMcpConfig, [System.Text.Encoding]::UTF8)
+        if ([string]::IsNullOrWhiteSpace($Raw)) { return $false }
+        $Cfg = $Raw | ConvertFrom-Json
+        if ($null -eq $Cfg -or $null -eq $Cfg.mcpServers) { return $false }
+        return ($Cfg.mcpServers.PSObject.Properties.Name -contains $Key)
+    } catch {
+        return $false
+    }
 }
 
 function Show-Status {
@@ -120,7 +153,11 @@ function Show-Status {
     Write-Host "==========================================================================" -ForegroundColor Cyan
     foreach ($Key in $Catalog.Keys) {
         $Entry = $Catalog[$Key]
-        $Mounted = Test-Path $Entry.MountPath
+        if ($Entry.Kind -eq "mcp") {
+            $Mounted = Test-McpServerEnabled -Key $Entry.McpKey
+        } else {
+            $Mounted = try { Test-Path $Entry.MountPath -ErrorAction Stop } catch { $false }
+        }
         $StateStr = if ($Mounted) { "[ENABLED] " } else { "[ON-DEMAND / STANDBY]" }
         $Color = if ($Mounted) { "Green" } else { "DarkGray" }
         Write-Host ("  {0,-14} {1,-22} {2}" -f $Key, $StateStr, $Entry.Name) -ForegroundColor $Color
@@ -137,6 +174,7 @@ function Show-Status {
         @{ Name = "Kensaku Local Search";   Path = "$Drive\tools\kensaku\install-verify.ps1" },
         @{ Name = "Herdr Multi-Terminal";    Path = "$Drive\tools\setup_herdr_suite.ps1" },
         @{ Name = "REA Reverse Engineering"; Path = "$Drive\tools\rea\scripts\rea.mjs" },
+        @{ Name = "CodeGraph Code Intel";    Path = "$Drive\tools\codegraph\current\lib\dist\bin\codegraph.js" },
         @{ Name = "Zero-Breach Toolkit";     Path = "$Drive\tools\Zero-Breach-Toolkit\run.ps1" }
     )
     foreach ($Tk in $Toolkits) {
@@ -146,12 +184,62 @@ function Show-Status {
         Write-Host ("  {0,-26} {1,-16} {2}" -f $Tk.Name, $Mark, $Tk.Path) -ForegroundColor $Col
     }
     Write-Host "==========================================================================" -ForegroundColor Cyan
-    Write-Host "Usage: .\agy-ondemand.ps1 enable <egm|science|sdk|cli-hub|cli-anything|cli-matrix|docling|pydantic-ai|dignified-python|papermorph|all>"
+    Write-Host "Usage: .\agy-ondemand.ps1 enable <egm|science|sdk|cli-hub|cli-anything|cli-matrix|docling|pydantic-ai|dignified-python|papermorph|codegraph|all>"
     Write-Host "       .\agy-ondemand.ps1 disable <pack>"
 }
 
 function Enable-Pack([string]$Key) {
     $Entry = $Catalog[$Key]
+    if ($Entry.Kind -eq "mcp") {
+        if (-not (Test-Path -LiteralPath $Entry.BinaryPath) -or -not (Test-Path -LiteralPath $Entry.EntryPath)) {
+            Write-Error "CodeGraph runtime not found at $Drive\tools\codegraph\current. Run $Drive\tools\setup_codegraph.ps1 first."
+            return
+        }
+        $ParentDir = Split-Path -Parent $ResolvedMcpConfig
+        if (-not [string]::IsNullOrWhiteSpace($ParentDir) -and -not (Test-Path -LiteralPath $ParentDir)) {
+            New-Item -ItemType Directory -Path $ParentDir -Force | Out-Null
+        }
+        $Cfg = $null
+        if (Test-Path -LiteralPath $ResolvedMcpConfig) {
+            $Raw = [System.IO.File]::ReadAllText($ResolvedMcpConfig, [System.Text.Encoding]::UTF8)
+            if (-not [string]::IsNullOrWhiteSpace($Raw)) {
+                $Cfg = $Raw | ConvertFrom-Json
+            }
+        }
+        if ($null -eq $Cfg) {
+            $Cfg = [PSCustomObject]@{}
+        }
+        if ($null -eq $Cfg.mcpServers) {
+            $Cfg | Add-Member -MemberType NoteProperty -Name "mcpServers" -Value ([PSCustomObject]@{}) -Force
+        }
+        $ServerObj = [PSCustomObject][ordered]@{
+            command = $Entry.BinaryPath
+            args    = @(
+                "--liftoff-only",
+                "--disable-warning=ExperimentalWarning",
+                "--max-semi-space-size=16",
+                $Entry.EntryPath,
+                "serve",
+                "--mcp",
+                "--no-telemetry"
+            )
+            env     = [PSCustomObject][ordered]@{
+                CODEGRAPH_TELEMETRY       = "0"
+                CODEGRAPH_NO_UPDATE_CHECK = "1"
+                CODEGRAPH_NO_DOWNLOAD     = "1"
+                CODEGRAPH_EXPLORE_DEDUP   = "1"
+                CODEGRAPH_MCP_TOOLS       = "explore,impact,callers,callees,node,search"
+            }
+        }
+        $Cfg.mcpServers | Add-Member -MemberType NoteProperty -Name $Entry.McpKey -Value $ServerObj -Force
+        $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($ResolvedMcpConfig, ($Cfg | ConvertTo-Json -Depth 10) + "`n", $Utf8NoBom)
+        Write-Host "[+] Enabled '$Key' MCP -> $ResolvedMcpConfig" -ForegroundColor Green
+        Write-Host "    [i] Restart/reload Antigravity MCP and run 'codegraph init' inside your target repository before querying." -ForegroundColor Gray
+        return
+    }
+    New-Item -ItemType Directory -Path $SkillsDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $PluginsDir -Force | Out-Null
     if (-not (Test-Path $Entry.Source)) {
         Write-Error "Source for '$Key' not found at $($Entry.Source)"
         return
@@ -189,6 +277,23 @@ function Enable-Pack([string]$Key) {
 
 function Disable-Pack([string]$Key) {
     $Entry = $Catalog[$Key]
+    if ($Entry.Kind -eq "mcp") {
+        if (-not (Test-Path -LiteralPath $ResolvedMcpConfig)) {
+            Write-Host "[i] '$Key' MCP is already disabled ($ResolvedMcpConfig not found)." -ForegroundColor Gray
+            return
+        }
+        $Raw = [System.IO.File]::ReadAllText($ResolvedMcpConfig, [System.Text.Encoding]::UTF8)
+        $Cfg = if ([string]::IsNullOrWhiteSpace($Raw)) { $null } else { $Raw | ConvertFrom-Json }
+        if ($null -eq $Cfg -or $null -eq $Cfg.mcpServers -or -not ($Cfg.mcpServers.PSObject.Properties.Name -contains $Entry.McpKey)) {
+            Write-Host "[i] '$Key' MCP is already disabled." -ForegroundColor Gray
+            return
+        }
+        $Cfg.mcpServers.PSObject.Properties.Remove($Entry.McpKey)
+        $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($ResolvedMcpConfig, ($Cfg | ConvertTo-Json -Depth 10) + "`n", $Utf8NoBom)
+        Write-Host "[-] Disabled '$Key' MCP (removed from $ResolvedMcpConfig)" -ForegroundColor Yellow
+        return
+    }
     if ($Entry.MatrixDirs) {
         foreach ($M in $Entry.MatrixDirs) {
             $MDst = Join-Path $SkillsDir "cli-hub-matrix-$M"
@@ -237,6 +342,10 @@ if ($Action -in @("status", "list") -or [string]::IsNullOrWhiteSpace($Target)) {
 $TargetsToRun = if ($Target -eq "all") { $Catalog.Keys } else { @($Target) }
 foreach ($T in $TargetsToRun) {
     if ($Action -eq "enable") {
+        if ($Target -eq "all" -and $Catalog[$T].Kind -eq "mcp") {
+            Write-Host "[i] Skipping MCP server '$T' under 'enable all' — run '.\agy-ondemand.ps1 enable $T' explicitly to mount it." -ForegroundColor DarkGray
+            continue
+        }
         Enable-Pack -Key $T
     } elseif ($Action -eq "disable") {
         Disable-Pack -Key $T

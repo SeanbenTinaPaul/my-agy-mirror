@@ -298,6 +298,9 @@ $EnvVars = @{
     "BROWSER_USE_TELEMETRY"            = "false"
     "OPENRESEARCH_CLI_DISABLE_UPDATE"  = "1"
     "OPENRESEARCH_TELEMETRY"           = "false"
+    "CODEGRAPH_TELEMETRY"              = "0"
+    "CODEGRAPH_NO_UPDATE_CHECK"        = "1"
+    "CODEGRAPH_NO_DOWNLOAD"            = "1"
 }
 
 foreach ($Key in $EnvVars.Keys) {
@@ -315,7 +318,7 @@ Set-Content -Path $PipIniPath -Value "[global]`ncache-dir = $Drive\pip-cache" -E
 Write-Host "  [+] Configured $PipIniPath" -ForegroundColor Green
 
 # 5. Ensure <Drive>:\tools\sysinternals and <Drive>:\uv\bin are in User PATH
-Write-Host "[4/6] Updating User PATH for CLI Shims (`agent-chrome`, `guard`, `rea`, `skillspector`, `uvx`) ..." -ForegroundColor Yellow
+Write-Host "[4/6] Updating User PATH for CLI Shims (`agent-chrome`, `codegraph`, `guard`, `rea`, `skillspector`, `uvx`) ..." -ForegroundColor Yellow
 
 $UserPath = [System.Environment]::GetEnvironmentVariable("Path", "User")
 if (-not $UserPath) { $UserPath = "" }
@@ -375,6 +378,18 @@ if (-not (Test-Path $ReaMain)) {
     }
 } else {
     Write-Host "  [+] REA compiled runtime present at $ReaMain" -ForegroundColor Green
+}
+
+# Check / Bootstrap CodeGraph CLI (codegraph.js)
+$CodeGraphEntry = "$Drive\tools\codegraph\current\lib\dist\bin\codegraph.js"
+if (-not (Test-Path $CodeGraphEntry)) {
+    Write-Host "  [*] CodeGraph runtime not found. Running verified auto-bootstrap at $Drive\tools\codegraph ..." -ForegroundColor Yellow
+    $SetupCodeGraphScript = Join-Path $RepoRoot "external\tools\setup_codegraph.ps1"
+    if (Test-Path $SetupCodeGraphScript) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SetupCodeGraphScript -Drive $Drive
+    }
+} else {
+    Write-Host "  [+] CodeGraph runtime present at $CodeGraphEntry" -ForegroundColor Green
 }
 
 # Ensure CursorLingo Windows Startup Shortcut
