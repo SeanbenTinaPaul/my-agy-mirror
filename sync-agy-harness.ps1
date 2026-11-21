@@ -324,7 +324,7 @@ $UserPath = [System.Environment]::GetEnvironmentVariable("Path", "User")
 if (-not $UserPath) { $UserPath = "" }
 $PathEntries = $UserPath -split ";" | Where-Object { $_ -ne "" }
 
-$RequiredPaths = @("$Drive\tools\sysinternals", "$Drive\uv\bin")
+$RequiredPaths = @("$Drive\tools\sysinternals", "$Drive\uv\bin", "$Drive\tools\agent-access")
 $PathChanged = $false
 foreach ($Req in $RequiredPaths) {
     if ($PathEntries -notcontains $Req) {
@@ -390,6 +390,19 @@ if (-not (Test-Path $CodeGraphEntry)) {
     }
 } else {
     Write-Host "  [+] CodeGraph runtime present at $CodeGraphEntry" -ForegroundColor Green
+}
+
+# Check / Bootstrap Bitwarden Agent Access (aac.exe + bw.exe)
+$AacExe = "$Drive\tools\agent-access\aac.exe"
+$BwExe = "$Drive\tools\agent-access\bw.exe"
+if ((-not (Test-Path $AacExe)) -or (-not (Test-Path $BwExe))) {
+    Write-Host "  [*] Bitwarden Agent Access / CLI not found. Running verified auto-bootstrap at $Drive\tools\agent-access ..." -ForegroundColor Yellow
+    $SetupAgentAccessScript = Join-Path $RepoRoot "external\tools\setup_agent_access.ps1"
+    if (Test-Path $SetupAgentAccessScript) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $SetupAgentAccessScript -Drive $Drive
+    }
+} else {
+    Write-Host "  [+] Bitwarden Agent Access (aac.exe + bw.exe) present at $Drive\tools\agent-access" -ForegroundColor Green
 }
 
 # Ensure CursorLingo Windows Startup Shortcut

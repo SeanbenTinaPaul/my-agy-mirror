@@ -204,3 +204,50 @@ move_to_whiteside()    # visible at (0, 0)
   - Check for `completion-auto-y` on prerequisite activities.
   - Search for certificate indicator terms: `"Get Certificate"`, `"รับประกาศนียบัตร"`, `"ดาวน์โหลดประกาศนียบัตร"`, `"พิมพ์ประกาศนียบัตร"`, `"cert_..."`.
   - Trigger certificate download button before falling back to `(0, 0)`.
+
+---
+
+## 7. Authenticated Login via Bitwarden Agent Access (`aac` + `bw`)
+
+For sites without saved cookies in `C:\Users\USER\agent-chrome-profile`, use `agent-login` (wrapping `aac run` + `login_via_aac.py`) so vault secrets pass exclusively through child-process environment memory and **never** enter stdout, disk, or LLM context.
+
+### Installed Binaries & Storage
+- **Tools (`E:\tools\agent-access\`):** `aac.exe` (`v0.11.0`) and standalone `bw.exe` (`cli-v2026.11.0`, on `PATH` directly — do not use npm `bw` shims on Windows).
+- **Session & PSK store:** `C:\Users\USER\.access-protocol\` (ACL hardened to current user only).
+
+### One-Time User Setup (Interactive)
+1. **Log into Bitwarden CLI** (run once in a terminal):
+   ```powershell
+   bw login
+   ```
+2. **Start the local approval listener** (keep open in a dedicated terminal):
+   ```powershell
+   aac listen --reusable-psk
+   ```
+   Inside the `aac listen` TUI, run `/unlock` to unlock your Bitwarden vault and copy the displayed PSK token (`<64hex>_<64hex>`).
+3. **One-time PSK pairing** (pair your agent session using the PSK token — avoids unauthenticated rendezvous MITM):
+   ```powershell
+   agent-login --token "<PSK_TOKEN>" --domain example.com --url "https://example.com/login"
+   ```
+   Subsequent runs reuse the cached session automatically (`aac connections list`).
+
+### Safe Agent Invocation (Zero-LLM-Leak)
+```powershell
+# Standard login (single-step or 2-step email -> password)
+agent-login --domain example.com --url "https://example.com/login"
+
+# Multi-account domain (disambiguate by Bitwarden item UUID)
+agent-login --id "<vault-item-id>" --url "https://example.com/login"
+
+# Login with 2FA TOTP (seed resolved to 6-digit code in memory, never printed)
+agent-login --domain example.com --url "https://example.com/login" --totp
+
+# Override relay URL in v0.11.0 if using a self-hosted relay
+agent-login --proxy-url "wss://your-relay.example" --domain example.com --url "https://example.com/login"
+```
+Approve the prompt with `[y]` (once) or `[a]` (auto-approve for 10m) in `aac listen`. Session cookies then persist inside `C:\Users\USER\agent-chrome-profile` for subsequent `agent-task` runs.
+
+### Mandatory Guardrails
+- **Never** invoke `aac connect --output json` or `--output text` from agent prompts — that dumps plaintext secrets into model context.
+- **Always** pair with PSK tokens (`--psk` / `--reusable-psk`), not single-shot rendezvous codes (`verify_fingerprint` is skipped in single-shot mode).
+- Only pass `--totp` when 2FA is actually needed (`bw get item` supplies the underlying TOTP secret seed, which `login_via_aac.py` converts locally in memory).
