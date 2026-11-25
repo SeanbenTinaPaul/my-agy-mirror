@@ -50,6 +50,16 @@
       "env": {
         "JAVA_HOME": "E:\\Dev\\java21"
       }
+    },
+    "colab-mcp": {
+      "command": "E:\\uv\\tools\\colab-mcp\\Scripts\\colab-mcp.exe",
+      "args": [],
+      "env": {
+        "UV_CACHE_DIR": "E:\\uv\\cache",
+        "UV_TOOL_DIR": "E:\\uv\\tools",
+        "UV_PYTHON_INSTALL_DIR": "E:\\uv\\python"
+      },
+      "timeoutSeconds": 300
     }
   }
 }
