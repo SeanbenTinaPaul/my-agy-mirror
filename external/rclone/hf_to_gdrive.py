@@ -1,5 +1,40 @@
 """Reusable zero-disk Hugging Face -> Google Drive model transfer CLI."""
 
+# === READY-TO-USE HANDOFF & QUICK EXAMPLES ===
+# Portable Layout (zero local disk writes, zero C: usage, Python stdlib only):
+#   Script / Wrapper : <Drive>:\tools\rclone\hf_to_gdrive.py | hf-to-gdrive.cmd
+#   Drive Config     : <Drive>:\tools\rclone\rclone.conf (alongside rclone.exe)
+#   Resumable State  : <Drive>:\tools\rclone\hf_to_gdrive_state.json (auto-managed)
+#   Live Monitor     : <Drive>:\tools\rclone\hf-gdrive-monitor.cmd
+#   0-Token Watchdog : <Drive>:\tools\rclone\transfer_watchdog.py --log <transfer.log> --poll 10 --stall-secs 900
+#
+# Quick CLI Invocations (PowerShell / cmd):
+# 1) Parallel 1-to-1 arrays (safetensors repo + `hf download hf://...` GGUF -> different Drive folders/URLs/IDs):
+#    E:\tools\rclone\hf-to-gdrive.cmd ^
+#      --models "typhoon-ai/typhoon-ocr2-2b" "hf download hf://typhoon-ai/typhoon-ocr2-2b-GGUF/typhoon-ocr2-2b-f16.gguf" "hf://org/repo/weights.gguf" ^
+#      --targets "gdrive:models/phase1_ocr" "gdrive:models/extra_models" "https://drive.google.com/drive/folders/<FOLDER_ID>"
+#
+# 2) Broadcast single target folder to all models:
+#    E:\tools\rclone\hf-to-gdrive.cmd --models "typhoon-ai/typhoon-ocr2-2b" "hf://typhoon-ai/typhoon-ocr2-2b-GGUF/*.gguf" --target gdrive:models/phase1_ocr
+#
+# 3) JSON couples manifest (`[{"model": "...", "target": "..."}]`, `{"couples": [...]}`, or `{"models": [...], "targets": [...]}`):
+#    E:\tools\rclone\hf-to-gdrive.cmd --manifest E:\path\to\couples.json
+#
+# 4) Interactive mapping + confirmation + export reusable manifest:
+#    E:\tools\rclone\hf-to-gdrive.cmd -i --save-manifest E:\path\to\couples.json
+#
+# 5) Dry-run preflight & post-transfer size verification:
+#    E:\tools\rclone\hf-to-gdrive.cmd --manifest E:\path\to\couples.json --dry-run
+#    E:\tools\rclone\hf-to-gdrive.cmd --manifest E:\path\to\couples.json --verify-only
+#
+# --- Cross-Session / Agent Handoff Block ---
+# HANDOFF: Use E:\tools\rclone\hf-to-gdrive.cmd (or hf_to_gdrive.py) for all HF -> Drive model transfers (0 local disk).
+# - Inputs: Input 1 `--models` (safetensors repo IDs, HF URLs, hf:// file/glob paths, or `hf download ...`) & Input 2 `--targets` (Drive paths/URLs/folder IDs, 1 broadcast or N 1-to-1), or `--manifest <json>`, or `-i`.
+# - Engine: Auto-routes <16 MiB via `rclone copyurl` and >=16 MiB via HTTP/1.1 byte-range resumable slices (`1/4/16 MiB` adaptive chunks, DNS wait recovery, jittered Drive 403/429 quota pacing).
+# - Env/Auth: Set HF_TOKEN (or pass `--token`) for gated repos. Never share `rclone.conf` or `hf_to_gdrive_state.json`.
+# - Quota Tip: If rclone shared client_id (202264815644) throttles 403 RATE_LIMIT_EXCEEDED, configure your own OAuth client_id (`https://rclone.org/drive/#making-your-own-client-id`).
+# - Multi-Rig Sync: Run `E:\my-agy-mirror\sync-agy-harness.ps1 -Drive D:` on the Desktop Workstation to sync updated tools.
+
 import argparse
 import collections
 import concurrent.futures
