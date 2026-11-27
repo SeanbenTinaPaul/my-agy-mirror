@@ -64,6 +64,7 @@ TransferItem = collections.namedtuple(
         "expected_size",
         "url",
         "remote_path",
+        "target",
     ],
 )
 DriveContext = collections.namedtuple(
@@ -72,11 +73,32 @@ DriveContext = collections.namedtuple(
 )
 
 
+def with_target(ctx, target):
+    """Return a copy of ctx bound to the given TargetFolder."""
+    return ctx._replace(target=target)
+
+
 def _strip_matching_quotes(text):
     s = text.strip()
     while len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
         s = s[1:-1].strip()
     return s
+
+
+def _expand_string_or_json_array(raw_items, flag_name):
+    out = []
+    for raw in raw_items or []:
+        if not isinstance(raw, str):
+            raise ValueError(f"Expected string in {flag_name}, got {type(raw).__name__}")
+        trimmed = raw.strip()
+        if trimmed.startswith("["):
+            arr = json.loads(trimmed)
+            if not isinstance(arr, list) or not all(isinstance(x, str) for x in arr):
+                raise ValueError(f"JSON array passed to {flag_name} must contain strings")
+            out.extend(arr)
+        else:
+            out.append(raw)
+    return [s for s in out if isinstance(s, str) and s.strip()]
 
 
 def parse_model_spec(raw, default_revision="main"):
@@ -149,8 +171,8 @@ def parse_model_spec(raw, default_revision="main"):
 
 
 def parse_models_input(raw_models, models_file=None):
-    """Expand shell args, JSON array strings, or a manifest JSON file into model spec strings."""
-    specs = []
+    """Expand shell args, JSON array strings, or a plain manifest file into model spec strings."""
+    specs = _expand_string_or_json_array(raw_models, "--models")
     file_target = None
 
     if models_file:
@@ -160,7 +182,8 @@ def parse_models_input(raw_models, models_file=None):
             for entry in data:
                 if not isinstance(entry, str):
                     raise ValueError(f"Expected string in models file list, got {type(entry).__name__}")
-                specs.append(entry)
+                if entry.strip():
+                    specs.append(entry)
         elif isinstance(data, dict):
             file_target = data.get("target")
             raw_list = data.get("models")
@@ -169,24 +192,19 @@ def parse_models_input(raw_models, models_file=None):
             for entry in raw_list:
                 if not isinstance(entry, str):
                     raise ValueError(f"Expected string in 'models' array, got {type(entry).__name__}")
-                specs.append(entry)
+                if entry.strip():
+                    specs.append(entry)
         else:
             raise ValueError("--models-file must contain a JSON array or object")
 
-    for raw in raw_models or []:
-        trimmed = raw.strip()
-        if trimmed.startswith("["):
-            arr = json.loads(trimmed)
-            if not isinstance(arr, list) or not all(isinstance(x, str) for x in arr):
-                raise ValueError("JSON array passed to --models must contain strings")
-            specs.extend(arr)
-        else:
-            specs.append(raw)
-
-    cleaned = [s for s in specs if isinstance(s, str) and s.strip()]
-    if not cleaned:
+    if not specs:
         raise ValueError("At least one model spec must be supplied via --models or --models-file")
-    return cleaned, file_target
+    return specs, file_target
+
+
+def parse_targets_input(raw_targets):
+    """Expand shell args or JSON array strings into target Google Drive folder strings."""
+    return _expand_string_or_json_array(raw_targets, "--targets")
 
 
 def parse_target_folder(raw, default_remote="gdrive"):
@@ -195,12 +213,12 @@ def parse_target_folder(raw, default_remote="gdrive"):
         raise ValueError(f"Expected string target folder, got {type(raw).__name__}")
     s = _strip_matching_quotes(raw)
     if not s:
-        raise ValueError("Empty --target Google Drive folder")
+        raise ValueError("Empty --targets Google Drive folder")
 
     if s.startswith(("https://", "http://")):
         parsed = urllib.parse.urlsplit(s)
         if "drive.google.com" not in (parsed.hostname or "").lower():
-            raise ValueError(f"Unsupported URL in --target (expected drive.google.com): {raw!r}")
+            raise ValueError(f"Unsupported URL in --targets (expected drive.google.com): {raw!r}")
         m = re.search(r"/folders/([A-Za-z0-9_-]{10,})", parsed.path)
         folder_id = m.group(1) if m else None
         if not folder_id:
@@ -225,6 +243,158 @@ def parse_target_folder(raw, default_remote="gdrive"):
         return TargetFolder(default_remote, "", s)
 
     return TargetFolder(default_remote, s.replace("\\", "/").strip("/"), None)
+
+
+def format_target_display(target, subfolder=""):
+    """Format a TargetFolder (and optional subfolder) cleanly for logs/manifests."""
+    joined = join_remote_path(target.base_subpath, subfolder)
+    if target.root_folder_id:
+        prefix = f"{target.remote}[id={target.root_folder_id}]"
+    else:
+        prefix = target.remote
+    return f"{prefix}:{joined}" if joined else f"{prefix}:"
+
+
+def _format_target_manifest(target):
+    """Format a TargetFolder into a round-trip parseable string."""
+    if target.root_folder_id:
+        return f"{target.root_folder_id}:{target.base_subpath}" if target.base_subpath else target.root_folder_id
+    return f"{target.remote}:{target.base_subpath}" if target.base_subpath else f"{target.remote}:"
+
+
+def _pair_models_and_targets(model_specs, target_strs):
+    if not model_specs:
+        return []
+    if not target_strs:
+        raise ValueError("Target Google Drive folder array is required")
+    if len(target_strs) == 1:
+        parsed_one = parse_target_folder(target_strs[0])
+        return [(m, parsed_one) for m in model_specs]
+    if len(target_strs) == len(model_specs):
+        return [(m, parse_target_folder(t)) for m, t in zip(model_specs, target_strs)]
+    raise ValueError(
+        f"Target array length ({len(target_strs)}) must be 1 or match models array length ({len(model_specs)})."
+    )
+
+
+def _couples_from_manifest_entries(entries, fallback_target=None):
+    couples = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError(f"Expected object in manifest couples, got {type(entry).__name__}")
+        raw_t = entry.get("target") or fallback_target
+        if not raw_t:
+            raise ValueError(f"Missing 'target' in manifest entry: {entry!r}")
+        parsed_t = parse_target_folder(raw_t)
+        if "model" in entry and entry["model"]:
+            if not isinstance(entry["model"], str):
+                raise ValueError("Manifest 'model' field must be a string")
+            couples.append((entry["model"], parsed_t))
+        elif "models" in entry:
+            if not isinstance(entry["models"], list) or not all(isinstance(x, str) for x in entry["models"]):
+                raise ValueError("Manifest 'models' field must be a list of strings")
+            for m in entry["models"]:
+                if m.strip():
+                    couples.append((m, parsed_t))
+        else:
+            raise ValueError(f"Manifest entry must contain 'model' or 'models': {entry!r}")
+    return couples
+
+
+def build_model_target_couples(raw_models, raw_targets, models_file=None):
+    """Build [(raw_model_spec, TargetFolder), ...] from CLI arrays and/or JSON manifest."""
+    couples = []
+    cli_models = _expand_string_or_json_array(raw_models, "--models")
+    cli_targets = parse_targets_input(raw_targets)
+    manifest_fallback_targets = []
+
+    if models_file:
+        with open(models_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            if not data:
+                raise ValueError("Manifest list is empty")
+            if all(isinstance(x, dict) for x in data):
+                couples.extend(_couples_from_manifest_entries(data))
+            elif all(isinstance(x, str) for x in data):
+                file_models = [x for x in data if x.strip()]
+                couples.extend(_pair_models_and_targets(file_models, cli_targets))
+            else:
+                raise ValueError("Manifest JSON array must contain all objects or all strings")
+        elif isinstance(data, dict):
+            fallback_t = data.get("target")
+            if isinstance(fallback_t, str) and fallback_t.strip():
+                manifest_fallback_targets = [fallback_t]
+            raw_couples = data.get("couples") if "couples" in data else data.get("mappings")
+            if raw_couples is not None:
+                if not isinstance(raw_couples, list):
+                    raise ValueError("Manifest 'couples'/'mappings' must be a JSON array")
+                couples.extend(_couples_from_manifest_entries(raw_couples, fallback_target=fallback_t))
+            if "models" in data:
+                file_models = data.get("models")
+                if not isinstance(file_models, list) or not all(isinstance(x, str) for x in file_models):
+                    raise ValueError("Manifest 'models' field must be a list of strings")
+                file_models = [x for x in file_models if x.strip()]
+                if "targets" in data:
+                    file_targets = parse_targets_input(data["targets"])
+                elif fallback_t:
+                    file_targets = [fallback_t]
+                else:
+                    file_targets = cli_targets
+                couples.extend(_pair_models_and_targets(file_models, file_targets))
+            if not couples and not cli_models:
+                raise ValueError("Manifest JSON object contained no models/couples")
+        else:
+            raise ValueError("--models-file/--manifest must contain a JSON array or object")
+
+    if cli_models:
+        eff_targets = cli_targets or manifest_fallback_targets
+        couples.extend(_pair_models_and_targets(cli_models, eff_targets))
+
+    if not couples:
+        raise ValueError("At least one model must be mapped via --models/--targets or --manifest")
+    return couples
+
+
+def interactive_map_couples(initial_models=None, default_target=None, input_fn=input):
+    """Interactively collect/map model specs to Google Drive folders before confirmation."""
+    models = list(initial_models or [])
+    if not models:
+        print("Enter target HF model specs one per line (empty line when done):", flush=True)
+        while True:
+            raw = input_fn(f"  Model #{len(models) + 1}: ").strip()
+            if not raw:
+                break
+            parse_model_spec(raw)  # Validate syntax early
+            models.append(raw)
+    if not models:
+        raise ValueError("No models entered in interactive mode")
+
+    print("\nMap each model to its Google Drive folder:", flush=True)
+    couples = []
+    prev_target = default_target
+    for idx, model in enumerate(models, 1):
+        while True:
+            hint = f" [{prev_target}]" if prev_target else ""
+            raw_t = input_fn(f"  [{idx}/{len(models)}] Drive folder for {model}{hint}: ").strip()
+            if not raw_t and prev_target:
+                raw_t = prev_target
+            try:
+                parsed = parse_target_folder(raw_t)
+                prev_target = raw_t
+                couples.append((model, parsed))
+                break
+            except ValueError as exc:
+                print(f"    Invalid target ({exc}); please try again.", flush=True)
+
+    print("\n=== Model -> Google Drive Mapping ===", flush=True)
+    for idx, (model, target) in enumerate(couples, 1):
+        print(f"  {idx}. {model} -> {format_target_display(target)}", flush=True)
+
+    confirm = input_fn("\nProceed with all transfers now? [Y/n]: ").strip().lower()
+    if confirm not in ("", "y", "yes"):
+        raise KeyboardInterrupt("Transfer cancelled by user before start.")
+    return couples
 
 
 def join_remote_path(*parts):
@@ -494,7 +664,7 @@ def fetch_hf_tree(repo_id, revision="main", hf_token=None, max_attempts=10):
                     continue
                 if status != 200:
                     preview = body[:300].decode("utf-8", "replace")
-                    if status in (429,) or 500 <= status < 600:
+                    if status == 429 or 500 <= status < 600:
                         raise RuntimeError(f"HF API HTTP {status}: {preview}")
                     raise ValueError(f"HF API HTTP {status} for {repo_id}@{revision}: {preview}")
 
@@ -553,21 +723,25 @@ def _is_excluded(rel_path, excludes):
     )
 
 
-def resolve_hf_targets(model_specs, target, default_revision="main", excludes=(), hf_token=None, tree_fetcher=None):
-    """Resolve model specs into a deduplicated, size-sorted list of TransferItem records."""
+def resolve_hf_targets(couples, default_revision="main", excludes=(), hf_token=None, tree_fetcher=None):
+    """Resolve [(model_spec, TargetFolder), ...] into a deduplicated, size-sorted TransferItem list."""
     fetcher = tree_fetcher or fetch_hf_tree
     repo_trees = {}
-    repo_groups = {}
+    target_groups = {}
     dedup = {}
 
-    for raw_spec in model_specs:
+    for raw_spec, target in couples:
         repo_id, file_pattern, revision = parse_model_spec(raw_spec, default_revision=default_revision)
         tree_key = (repo_id, revision)
         if tree_key not in repo_trees:
             repo_trees[tree_key] = fetcher(repo_id, revision=revision, hf_token=hf_token)
-            repo_groups[tree_key] = len(repo_groups)
 
-        group_idx = repo_groups[tree_key]
+        target_sig = (target.remote, target.root_folder_id or "", target.base_subpath)
+        group_key = (repo_id, revision, target_sig)
+        if group_key not in target_groups:
+            target_groups[group_key] = len(target_groups)
+
+        group_idx = target_groups[group_key]
         repo_slug = repo_id.split("/", 1)[1].lower()
         tree_files = repo_trees[tree_key]
 
@@ -577,9 +751,7 @@ def resolve_hf_targets(model_specs, target, default_revision="main", excludes=()
             if _matches_file_pattern(rel_path, file_pattern)
         ]
         if not matched_before_excl:
-            raise ValueError(
-                f"No files matched spec {raw_spec!r} in {repo_id}@{revision}"
-            )
+            raise ValueError(f"No files matched spec {raw_spec!r} in {repo_id}@{revision}")
 
         matched = [
             (rel_path, size)
@@ -587,12 +759,10 @@ def resolve_hf_targets(model_specs, target, default_revision="main", excludes=()
             if not _is_excluded(rel_path, excludes)
         ]
         if file_pattern is not None and not matched:
-            raise ValueError(
-                f"All matched files for spec {raw_spec!r} were excluded by --exclude"
-            )
+            raise ValueError(f"All matched files for spec {raw_spec!r} were excluded by --exclude")
 
         for rel_path, expected_size in matched:
-            dkey = (repo_id, revision, rel_path)
+            dkey = (repo_id, revision, rel_path, target_sig)
             if dkey in dedup:
                 continue
             q_repo = urllib.parse.quote(repo_id, safe="/")
@@ -609,6 +779,7 @@ def resolve_hf_targets(model_specs, target, default_revision="main", excludes=()
                 expected_size=expected_size,
                 url=url,
                 remote_path=remote_path,
+                target=target,
             )
 
     items = list(dedup.values())
@@ -716,22 +887,30 @@ def get_remote_sizes(ctx, remote_path):
     ]
 
 
-def ensure_dirs(ctx, remote_dirs):
-    """Ensure unique destination subdirectories exist cleanly via rclone mkdir."""
-    existing_parents = {}
-    for d in sorted(set(x.strip("/") for x in remote_dirs if x.strip("/"))):
-        parent = posixpath.dirname(d)
-        name = posixpath.basename(d)
-        if parent not in existing_parents:
-            existing_parents[parent] = {
-                it.get("Name")
-                for it in list_dir_json(ctx, parent)
-                if it.get("IsDir", False)
-            }
-        if name in existing_parents[parent]:
-            continue
-        run_rclone(ctx, ["mkdir", format_remote_spec(ctx, d)], capture=True, check=True)
-        existing_parents[parent].add(name)
+def ensure_dirs(base_ctx, items):
+    """Ensure unique destination subdirectories exist cleanly across all target folders."""
+    dirs_by_target = collections.defaultdict(set)
+    for item in items:
+        d = posixpath.dirname(item.remote_path).strip("/")
+        if d:
+            dirs_by_target[item.target].add(d)
+
+    for target, dirs in dirs_by_target.items():
+        t_ctx = with_target(base_ctx, target)
+        existing_parents = {}
+        for d in sorted(dirs):
+            parent = posixpath.dirname(d)
+            name = posixpath.basename(d)
+            if parent not in existing_parents:
+                existing_parents[parent] = {
+                    it.get("Name")
+                    for it in list_dir_json(t_ctx, parent)
+                    if it.get("IsDir", False)
+                }
+            if name in existing_parents[parent]:
+                continue
+            run_rclone(t_ctx, ["mkdir", format_remote_spec(t_ctx, d)], capture=True, check=True)
+            existing_parents[parent].add(name)
 
 
 def resolve_drive_folder_id(ctx, remote_dir):
@@ -1291,17 +1470,22 @@ def transfer_resumable(ctx, url, remote_path, expected_size, chunk_size=DEFAULT_
         return
 
 
+def _cache_key(item):
+    parent = posixpath.dirname(item.remote_path)
+    return (item.target.remote, item.target.root_folder_id or "", parent)
+
+
 def transfer_via_rclone_copyurl(ctx, item, dir_cache, max_attempts=5):
     """Stream smaller HF files (< 16 MiB) directly to Drive via rclone copyurl."""
     remote_spec = format_remote_spec(ctx, item.remote_path)
-    parent = posixpath.dirname(item.remote_path)
+    ckey = _cache_key(item)
     quota_hits = 0
 
     for attempt in range(1, max_attempts + 1):
         sizes = get_remote_sizes(ctx, item.remote_path)
         if sizes == [item.expected_size]:
             print(f"[SKIP] {remote_spec} already verified ({item.expected_size:,} bytes)", flush=True)
-            dir_cache.pop(parent, None)
+            dir_cache.pop(ckey, None)
             return
         if sizes:
             print(f"[CLEAN] Removing partial/mismatched {remote_spec} (sizes={sizes})", flush=True)
@@ -1320,7 +1504,7 @@ def transfer_via_rclone_copyurl(ctx, item, dir_cache, max_attempts=5):
             verified = get_remote_sizes(ctx, item.remote_path)
             if verified == [item.expected_size]:
                 print(f"[OK] Verified {remote_spec} = {item.expected_size:,} bytes", flush=True)
-                dir_cache.pop(parent, None)
+                dir_cache.pop(ckey, None)
                 return
             print(
                 f"[WARN] Size check mismatch for {remote_spec}: got {verified}, expected [{item.expected_size}]",
@@ -1335,69 +1519,80 @@ def transfer_via_rclone_copyurl(ctx, item, dir_cache, max_attempts=5):
     raise RuntimeError(f"Failed to transfer {remote_spec} after {max_attempts} attempts")
 
 
-def transfer_item(ctx, item, dir_cache, chunk_size=DEFAULT_CHUNK_SIZE, allow_session_restart=True):
+def transfer_item(base_ctx, item, dir_cache, chunk_size=DEFAULT_CHUNK_SIZE, allow_session_restart=True):
     """Route a single HF file through cache check, rclone copyurl (<16 MiB), or HTTP/1.1 resumable streamer."""
+    item_ctx = with_target(base_ctx, item.target)
     parent = posixpath.dirname(item.remote_path)
     name = posixpath.basename(item.remote_path)
-    if parent not in dir_cache:
-        dir_cache[parent] = list_dir_json(ctx, parent)
+    ckey = _cache_key(item)
+    if ckey not in dir_cache:
+        dir_cache[ckey] = list_dir_json(item_ctx, parent)
     sizes = [
         it.get("Size")
-        for it in dir_cache[parent]
+        for it in dir_cache[ckey]
         if it.get("Name") == name and not it.get("IsDir", False)
     ]
     if sizes == [item.expected_size]:
         print(
-            f"[SKIP] {format_remote_spec(ctx, item.remote_path)} already verified ({item.expected_size:,} bytes)",
+            f"[SKIP] {format_remote_spec(item_ctx, item.remote_path)} already verified ({item.expected_size:,} bytes)",
             flush=True,
         )
         return
 
     if item.expected_size >= SMALL_FILE_THRESHOLD:
         transfer_resumable(
-            ctx,
+            item_ctx,
             item.url,
             item.remote_path,
             item.expected_size,
             chunk_size=chunk_size,
             allow_session_restart=allow_session_restart,
         )
-        dir_cache.pop(parent, None)
+        dir_cache.pop(ckey, None)
         return
 
-    transfer_via_rclone_copyurl(ctx, item, dir_cache)
+    transfer_via_rclone_copyurl(item_ctx, item, dir_cache)
 
 
-def verify_items(ctx, items, dir_cache=None):
+def verify_items(base_ctx, items, dir_cache=None):
     """Verify every resolved item exists at exact expected byte size on Drive."""
     cache = dir_cache if dir_cache is not None else {}
     ok = 0
     mismatches = []
     for item in items:
+        item_ctx = with_target(base_ctx, item.target)
         parent = posixpath.dirname(item.remote_path)
         name = posixpath.basename(item.remote_path)
-        if parent not in cache:
-            cache[parent] = list_dir_json(ctx, parent)
+        ckey = _cache_key(item)
+        if ckey not in cache:
+            cache[ckey] = list_dir_json(item_ctx, parent)
         sizes = [
             it.get("Size")
-            for it in cache[parent]
+            for it in cache[ckey]
             if it.get("Name") == name and not it.get("IsDir", False)
         ]
         if sizes == [item.expected_size]:
             ok += 1
         else:
-            mismatches.append((format_remote_spec(ctx, item.remote_path), sizes, item.expected_size))
+            mismatches.append((format_remote_spec(item_ctx, item.remote_path), sizes, item.expected_size))
     return ok, mismatches
 
 
-def _print_manifest(ctx, items, dry_run=False):
+def _print_manifest(base_ctx, couples, items, dry_run=False):
     total_bytes = sum(it.expected_size for it in items)
-    groups = collections.Counter(it.repo_id for it in items)
-    print(f"Target root : {format_remote_spec(ctx, ctx.target.base_subpath)}", flush=True)
-    if ctx.target.root_folder_id:
-        print(f"Drive rootID: {ctx.target.root_folder_id}", flush=True)
+    unique_pairs = collections.OrderedDict()
+    for raw_spec, target in couples:
+        repo_id, _, _ = parse_model_spec(raw_spec)
+        repo_slug = repo_id.split("/", 1)[1].lower()
+        key = (raw_spec, target)
+        unique_pairs[key] = format_target_display(target, repo_slug)
+
+    print("=== Model -> Google Drive Mapping ===", flush=True)
+    for idx, ((raw_spec, _), dest_display) in enumerate(unique_pairs.items(), 1):
+        print(f"  {idx}. {raw_spec} -> {dest_display}", flush=True)
     print(
-        f"Resolved    : {len(items)} files across {len(groups)} repos ({format_bytes_human(total_bytes)} / {total_bytes:,} bytes)",
+        f"Resolved    : {len(items)} files across {len(unique_pairs)} mapped entries "
+        f"({format_bytes_human(total_bytes)} / {total_bytes:,} bytes)",
         flush=True,
     )
     if not dry_run:
@@ -1407,13 +1602,15 @@ def _print_manifest(ctx, items, dry_run=False):
     pending_bytes = 0
     skip_count = 0
     for idx, it in enumerate(items, 1):
+        item_ctx = with_target(base_ctx, it.target)
         parent = posixpath.dirname(it.remote_path)
         name = posixpath.basename(it.remote_path)
-        if parent not in dir_cache:
-            dir_cache[parent] = list_dir_json(ctx, parent)
+        ckey = _cache_key(it)
+        if ckey not in dir_cache:
+            dir_cache[ckey] = list_dir_json(item_ctx, parent)
         sizes = [
             entry.get("Size")
-            for entry in dir_cache[parent]
+            for entry in dir_cache[ckey]
             if entry.get("Name") == name and not entry.get("IsDir", False)
         ]
         if sizes == [it.expected_size]:
@@ -1423,7 +1620,7 @@ def _print_manifest(ctx, items, dry_run=False):
             tag = "RESUMABLE" if it.expected_size >= SMALL_FILE_THRESHOLD else "COPYURL"
             pending_bytes += it.expected_size
         print(
-            f"  [{idx:02d}/{len(items):02d}] [{tag:<9}] {format_remote_spec(ctx, it.remote_path)} ({it.expected_size:,} bytes)",
+            f"  [{idx:02d}/{len(items):02d}] [{tag:<9}] {format_remote_spec(item_ctx, it.remote_path)} ({it.expected_size:,} bytes)",
             flush=True,
         )
     print(
@@ -1434,22 +1631,36 @@ def _print_manifest(ctx, items, dry_run=False):
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        description="Zero-disk Hugging Face -> Google Drive transfer CLI (safetensors & GGUF)",
+        description="Zero-disk Hugging Face -> Google Drive transfer CLI with per-model folder mapping",
     )
     parser.add_argument(
         "--models",
         "-m",
         nargs="+",
-        help="Target HF models (repo IDs, HF URLs, hf:// file paths, or 'hf download ...' specs, or JSON array)",
+        help="Target HF models array (repo IDs, HF URLs, hf:// paths, or 'hf download ...' specs, or JSON array)",
+    )
+    parser.add_argument(
+        "--targets",
+        "--target",
+        "-t",
+        nargs="+",
+        help="Target Google Drive folder(s) array (1 to broadcast, N to match --models 1-to-1, or JSON array)",
     )
     parser.add_argument(
         "--models-file",
-        help="Optional JSON file containing a list of model specs or {'models': [...], 'target': '...'}",
+        "--manifest",
+        dest="models_file",
+        help="JSON manifest file (couples list [{'model','target'}], {'couples':[...]}, {'models','targets'}, or plain list)",
     )
     parser.add_argument(
-        "--target",
-        "-t",
-        help="Target Google Drive folder (gdrive:path, relative path, Drive folder URL, or folder ID)",
+        "--interactive",
+        "-i",
+        action="store_true",
+        help="Interactively collect/map model-to-Drive-folder couples and confirm before starting transfers",
+    )
+    parser.add_argument(
+        "--save-manifest",
+        help="Save resolved model-to-Drive-folder couples to a JSON manifest file",
     )
     parser.add_argument("--revision", default="main", help="Default HF git revision (default: main)")
     parser.add_argument("--exclude", nargs="*", default=[], help="Glob pattern(s) to exclude")
@@ -1467,61 +1678,75 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    model_specs, file_target = parse_models_input(args.models, args.models_file)
-    raw_target = args.target or file_target
-    if not raw_target:
-        raise ValueError("--target Google Drive folder is required (or pass 'target' inside --models-file)")
+    if args.interactive:
+        init_models = _expand_string_or_json_array(args.models, "--models") if args.models else None
+        init_targets = parse_targets_input(args.targets) if args.targets else []
+        couples = interactive_map_couples(
+            initial_models=init_models,
+            default_target=init_targets[0] if init_targets else None,
+        )
+    else:
+        couples = build_model_target_couples(args.models, args.targets, args.models_file)
 
-    target = parse_target_folder(raw_target)
+    if args.save_manifest:
+        payload = [{"model": m, "target": _format_target_manifest(t)} for m, t in couples]
+        save_dir = os.path.dirname(os.path.abspath(args.save_manifest))
+        if save_dir:
+            os.makedirs(save_dir, exist_ok=True)
+        with open(args.save_manifest, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, ensure_ascii=False)
+        print(f"[SAVED] Mapped manifest written to {args.save_manifest}", flush=True)
+
     hf_token = args.token or os.environ.get("HF_TOKEN")
-    ctx = DriveContext(
+    base_ctx = DriveContext(
         rclone_bin=args.rclone_bin,
         rclone_conf=args.rclone_conf,
-        target=target,
+        target=couples[0][1],
         state_file=args.state_file,
         max_quota_hits=args.max_quota_hits,
         hf_token=hf_token,
     )
 
     items = resolve_hf_targets(
-        model_specs,
-        target,
+        couples,
         default_revision=args.revision,
         excludes=args.exclude,
         hf_token=hf_token,
     )
 
     if args.dry_run:
-        _print_manifest(ctx, items, dry_run=True)
+        _print_manifest(base_ctx, couples, items, dry_run=True)
         return 0
 
     if args.verify_only:
-        _print_manifest(ctx, items, dry_run=False)
-        ok, mismatches = verify_items(ctx, items)
+        _print_manifest(base_ctx, couples, items, dry_run=False)
+        ok, mismatches = verify_items(base_ctx, items)
         if mismatches:
             for rspec, got, exp in mismatches[:15]:
                 print(f"[MISSING/MISMATCH] {rspec}: got {got}, expected [{exp}]", flush=True)
             print(f"[VERIFY FAILED] {ok}/{len(items)} files verified.", flush=True)
             return 1
-        print(f"[OK] Verified all {ok}/{len(items)} files on {format_remote_spec(ctx, target.base_subpath)}", flush=True)
+        print(f"[OK] Verified all {ok}/{len(items)} files across mapped Google Drive folders.", flush=True)
         return 0
 
-    _print_manifest(ctx, items, dry_run=False)
-    subdirs = [posixpath.dirname(it.remote_path) for it in items]
-    ensure_dirs(ctx, subdirs)
+    _print_manifest(base_ctx, couples, items, dry_run=False)
+    ensure_dirs(base_ctx, items)
 
     dir_cache = {}
     for idx, item in enumerate(items, 1):
-        print(f"\n--- File {idx}/{len(items)}: {item.repo_slug}/{item.rel_path} ---", flush=True)
+        print(
+            f"\n--- File {idx}/{len(items)}: {format_target_display(item.target, f'{item.repo_slug}/{item.rel_path}')} ---",
+            flush=True,
+        )
         transfer_item(
-            ctx,
+            base_ctx,
             item,
             dir_cache,
             chunk_size=args.chunk_size,
             allow_session_restart=not args.no_session_restart,
         )
 
-    ok, mismatches = verify_items(ctx, items, dir_cache={})
+    ok, mismatches = verify_items(base_ctx, items, dir_cache={})
     if mismatches:
         raise RuntimeError(
             f"Final verification failed ({len(mismatches)} mismatches): {mismatches[:5]}"
